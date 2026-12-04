@@ -12,7 +12,7 @@ Never share your key. Treat it like a password, do not commit it to version cont
 
 ### Claude Desktop
 
-1. Download the Planmere extension: **Download planmere.mcpb** from the latest GitHub Release on `thegayankalinga/planmere-mcp`.
+1. Download the Planmere extension: [Download planmere.mcpb](https://github.com/thegayankalinga/planmere-mcp/releases/latest/download/planmere.mcpb).
 2. Open the file. Claude Desktop asks if you want to install it.
 3. Paste your key when it asks. It's kept in your computer's keychain.
 
@@ -49,7 +49,17 @@ claude mcp add planmere --env PLANMERE_MCP_KEY=pmk_your_key -- npx -y @planmere/
 
 2. Restart the app. Requires Node.js 24 or newer.
 
+## Ready-made prompts
+
+Planmere includes three ready-made read-only prompts:
+
+- **What's due this week**
+- **Weekly status for a project**
+- **What changed since yesterday**
+
 ## Settings
+
+The Claude Desktop extension asks only for the key; these settings are for npx.
 
 | Environment variable | Required | Default | Description |
 |---|---|---|---|

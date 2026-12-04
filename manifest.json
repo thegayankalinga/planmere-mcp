@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "planmere",
   "display_name": "Planmere",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Plan, track and update your Planmere work from Claude.",
   "long_description": "**Planmere for Claude** lets Claude read and update your Planmere work: projects, features, tasks, releases and the schedule.\n\n**What you need**\n- A Planmere account with MCP turned on (early access, by code).\n- An MCP key from Planmere › Settings › MCP.\n\n**What Claude can do**\n- Answer questions like \"What's due this week?\" or \"Which features are late?\"\n- Create and update features and tasks, and set their status (read-write keys only).\n- Find and use any other Planmere action that MCP allows.\n\n**Try asking**\n- \"What's due this week in Planmere?\"\n- \"Which features are late, and why?\"\n- \"Add a task 'Write release notes' to the 1.2 release, due Friday.\"\n- \"Give me a weekly status for the Website project.\"\n\n**Your key, your control**\n- A key acts as you, in every workspace you belong to.\n- Read-only keys can only read. Read-write keys can also make changes. Actions that delete are marked so Claude asks you first.\n- Claude Desktop keeps your key in your computer's keychain. Revoke it any time in Settings › MCP.\n- Workspace admins can turn MCP off for their workspace.\n\n**Privacy**\nRequests go from your computer straight to Planmere over HTTPS. See https://planmere.com/privacy.\n\nHelp: support@planmere.com\n",
   "author": {

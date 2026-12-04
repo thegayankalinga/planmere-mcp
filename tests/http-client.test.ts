@@ -1,4 +1,5 @@
 // FR-2.1, FR-2.4, FR-3.3, FR-3.4, MC-AC20
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { McpHttpClient } from '../src/http/client.js';
@@ -75,8 +76,11 @@ describe('HTTP client', () => {
     expect(seen).toHaveLength(2);
     expect(seen[0]?.url).toBe('/mcp/v1/operations');
     expect(seen[1]?.url).toBe('/mcp/v1/me?include=roles');
+    const { version: pkgVersion } = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+    ) as { version: string };
     for (const call of seen) {
-      expect(call.headers['x-client']).toBe('mcp 0.1.0');
+      expect(call.headers['x-client']).toBe(`mcp ${pkgVersion}`);
       expect(call.headers.authorization).toBe(`Bearer ${settings.mcpKey}`);
       expect(call.headers.accept).toBe('application/json');
     }

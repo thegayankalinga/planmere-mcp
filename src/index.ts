@@ -13,6 +13,7 @@ import {
 import { McpHttpClient } from './http/client.js';
 import { createLogger, type Logger } from './log.js';
 import { OperationListCache, type McpOperationDetail } from './operations/list.js';
+import { registerPromptHandlers } from './prompts/handlers.js';
 import {
   SettingsError,
   getSettingsSecrets,
@@ -132,7 +133,7 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
   const detailCache = new Map<string, McpOperationDetail>();
   const server = new Server(
     { name: 'planmere-mcp', version },
-    { capabilities: { tools: { listChanged: true } } }
+    { capabilities: { tools: { listChanged: true }, prompts: {} } }
   );
 
   let lastToolsSignature = everydayToolsSignature([]);
@@ -142,12 +143,11 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
     detailCache,
     logger,
     getSignature: () => lastToolsSignature,
-    setSignature: (sig) => {
-      lastToolsSignature = sig;
-    }
+    setSignature: (sig) => { lastToolsSignature = sig; }
   });
 
   registerToolHandlers({ server, client, operationCache, detailCache, secrets, onReload });
+  registerPromptHandlers(server);
 
   return {
     server,

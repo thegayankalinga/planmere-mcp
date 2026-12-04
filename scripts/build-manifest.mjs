@@ -1,5 +1,5 @@
 // FR-3.7, FR-3.8, MC-AC25, MC-AC26
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import yaml from 'js-yaml';
@@ -80,17 +80,11 @@ async function readGenericTools(distDir) {
 
 async function readManifestPrompts(distDir) {
   const catalogPath = join(distDir, 'prompts', 'catalog.js');
-  if (!existsSync(catalogPath)) {
-    return undefined;
-  }
   const mod = await import(pathToFileURL(catalogPath).href);
-  if (typeof mod.getManifestPrompts === 'function') {
-    return mod.getManifestPrompts();
+  if (typeof mod.getManifestPrompts !== 'function') {
+    throw new Error(`Missing getManifestPrompts export at ${catalogPath}`);
   }
-  if (Array.isArray(mod.MANIFEST_PROMPTS)) {
-    return mod.MANIFEST_PROMPTS;
-  }
-  return undefined;
+  return mod.getManifestPrompts();
 }
 
 function buildUserConfig(variant) {
@@ -205,7 +199,7 @@ async function main() {
     },
     tools: [...contractTools, ...genericTools],
     tools_generated: true,
-    ...(prompts !== undefined ? { prompts } : {}),
+    prompts,
     prompts_generated: false,
     user_config: buildUserConfig(variant)
   };

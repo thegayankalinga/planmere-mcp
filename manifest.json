@@ -159,6 +159,26 @@
     }
   ],
   "tools_generated": true,
+  "prompts": [
+    {
+      "name": "whats_due_this_week",
+      "description": "What's due this week",
+      "text": "Use the Planmere tools to find what is due this week (today to Sunday) in every workspace I belong to: features, tasks and milestones. Only read: do not create, change or delete anything. Put late items first, then group by workspace and project. For each item give its name, due date and status, and the person for tasks. End with one line that counts them."
+    },
+    {
+      "name": "weekly_status",
+      "description": "Weekly status for a project",
+      "arguments": [
+        "project"
+      ],
+      "text": "Write a short weekly status for the Planmere project \"${arguments.project}\". Only read: do not create, change or delete anything. If no project or more than one project matches that name, ask me which one first. Cover: what was done in the last 7 days, what is due in the next 7 days, what is late or at risk and why, and the next release and milestone with their dates. Use short bullet points, under 200 words."
+    },
+    {
+      "name": "what_changed_since_yesterday",
+      "description": "What changed since yesterday",
+      "text": "Tell me what changed in my Planmere workspaces in the last 24 hours. Only read: do not create, change or delete anything. Use the activity log (find it with find_operations, word \"activity\"), and read items only where you need more detail. Group by workspace and project, say who made each change, and mark changes made through MCP. Skip workspaces with no changes."
+    }
+  ],
   "prompts_generated": false,
   "user_config": {
     "mcp_key": {

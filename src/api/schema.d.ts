@@ -212,6 +212,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my plan
+         * @description Returns the authenticated user's current plan and MCP access details, saved discounts, ended plan and MCP records (newest first), and owned workspaces with any over-limit workspace-level keys (spec-codes FR-1.3, FR-9).
+         */
+        get: operations["getMyPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use access or benefit code
+         * @description Redeems a 12-character Crockford base32 code (case, spaces, and dashes ignored; spec-codes FR-7, spec-auth FR-12.6). If the caller is locked, admits them, creates their personal workspace, and grants any benefits on the code (`admitted: true`). If the caller is already admitted, grants any new benefits (paid days, MCP days, or a better discount than currently saved) with `admitted: false`; if the code adds nothing new, returns 409 `code_nothing_new` without consuming a use. A wrong, used, expired, or revoked code returns 422 `access_code_invalid` with the same message. Rate limited on the same bucket as early access code entry (`early-access-code`, 5 requests per minute per IP). Allowed while locked; requires Terms acceptance if already admitted without accepting current Terms.
+         */
+        post: operations["useCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/early-access-code": {
         parameters: {
             query?: never;
@@ -223,7 +263,8 @@ export interface paths {
         put?: never;
         /**
          * Enter early access code
-         * @description Admits a locked user using a 12-character Crockford base32 early access code (case, spaces, and dashes ignored; FR-12.3, FR-12.6) and creates their personal workspace. If the caller is already admitted, returns 200 with no changes and does not check or consume the code (FR-12.3). A wrong, used, expired, or revoked code returns 422 `access_code_invalid` with the same message (FR-12.8). Rate limited on its own bucket (`early-access-code`, 5 requests per minute per IP). Allowed while locked; requires Terms acceptance if already admitted without accepting current Terms (FR-12.4, FR-13.5).
+         * @deprecated
+         * @description Deprecated in favour of `useCode` (`POST /v1/me/codes`). Admits a locked user using a 12-character Crockford base32 early access code (case, spaces, and dashes ignored; FR-12.3, FR-12.6), creates their personal workspace, and grants any benefits attached to the code. If the caller is already admitted, returns 200 with no changes and does not check or consume the code (FR-12.3). A wrong, used, expired, or revoked code returns 422 `access_code_invalid` with the same message (FR-12.8). Rate limited on its own bucket (`early-access-code`, 5 requests per minute per IP). Allowed while locked; requires Terms acceptance if already admitted without accepting current Terms (FR-12.4, FR-13.5).
          */
         post: operations["enterEarlyAccessCode"];
         delete?: never;
@@ -1645,7 +1686,7 @@ export interface paths {
         };
         /**
          * Get workspace usage and limits
-         * @description Returns current workspace usage against each item limit in the settings table (`limitKey`, `level`, `active`, `activeLimit`, `total`, `totalLimit`) together with today's API call counter (`apiCallsToday`, API calls only) and MCP call counter (`mcpCallsToday`, `mcpDailyLimit`; FR-10.0, FR-10.9, FR-12.5, `spec-app-shell.md` FR-3, FR-4, `spec-mcp.md` FR-7.1, FR-7.2, `spec-starting-values.md` E0, E, C69). Only active items count toward `activeLimit`; `totalLimit` counts all kept items (including completed, dropped, and archived, but not deleted). In v1 every workspace runs on the Pre-billing tier (FR-10.0, E0). Roles: workspace admins only (`spec-app-shell.md` FR-4.2). Per-project limits are returned by `GET /v1/workspaces/{id}/projects/{projectId}/usage`.
+         * @description Returns current workspace usage against each item limit in the settings table (`limitKey`, `level`, `active`, `activeLimit`, `total`, `totalLimit`, `perSeat`) together with the workspace `tier`, pooled `seats` summary (when `tier` is `paid`), today's API call counter (`apiCallsToday`, API calls only), and MCP call counter (`mcpCallsToday`, `mcpDailyLimit`; FR-10.0, FR-10.9, FR-12.5, `spec-app-shell.md` FR-3, FR-4, `spec-mcp.md` FR-7.1, FR-7.2, `spec-codes.md` FR-3.2, FR-3.5, FR-9, `spec-starting-values.md` E0, E, C69). Only active items count toward `activeLimit`; `totalLimit` counts all kept items (including completed, dropped, and archived, but not deleted). On `paid`, per-seat limits populate `perSeat` while `activeLimit` / `totalLimit` remain the totals, and `workspace.peopleWithAccount` reports the pooled count across the billing owner's workspaces with `activeLimit` equal to `seats.seats`. Roles: workspace admins only (`spec-app-shell.md` FR-4.2). Per-project limits are returned by `GET /v1/workspaces/{id}/projects/{projectId}/usage`.
          */
         get: operations["getWorkspaceUsage"];
         put?: never;
@@ -2358,13 +2399,14 @@ export interface paths {
         put?: never;
         /**
          * Create feature or Backlog idea
-         * @description Creates a new feature in the plan or a Backlog idea (`backlog: true`) with a client-generated UUIDv7 `id` (`spec-features.md` sections 1–4b, FE-AC01, FE-AC02, FE-AC12, FS10, PI10, D33, D35).
+         * @description Creates a new feature in the plan or a Backlog idea (`backlog: true`) with a client-generated UUIDv7 `id` (`spec-features.md` sections 1–4d, FE-AC01, FE-AC02, FE-AC12, FE-AC14, FE-AC15, FS10, PI10, D33, D35).
          *     Rules:
          *     - Sending the same `id` again returns the same feature; an `id` already used elsewhere returns 409 `id_taken` (D33).
          *     - Server generates the next `F-n` display code, never reused (P10.2, FE-AC01).
          *     - When `backlog: false` (default), `length` (>= 1 working day) is required (FE-AC01), the feature receives every feature track in the project at `notStarted` (PI10), status starts at `waiting` or `ready` (FE-AC04), and the project's active/total features limit (200 active / 1,000 total, FR-10.9, P12, C40) is checked (`limit_reached`).
-         *     - When `backlog: true`, creates a Backlog idea outside the plan (`status: backlog`, no tracks, no dates; `groupId` and `releaseId` are refused with 409 `backlog_not_allowed_in_group`, FS10, GR1a; checked against the separate Backlog limit of 200 active / 1,000 total, FS10, C40).
-         *     - Supports `?dryRun=true` + `ApplyChangeRequest` when creating a feature in a group or release that moves schedule dates.
+         *     - When `backlog: true`, creates a Backlog idea outside the plan (`status: backlog`, no tracks, no dates; `groupId` and `releaseId` are refused with 409 `backlog_not_allowed_in_group`, FS10, GR1a; `startPin` and `predecessors` are refused with 422 `validation_error`; checked against the separate Backlog limit of 200 active / 1,000 total, FS10, C40).
+         *     - Optional extras created in the same transaction (`spec-features.md` section 4d, FE-AC14, FE-AC15): `startPin` (follows `setFeatureStartPin` rules; refused with `backlog: true`), `dependencyIds` (0–50 open external dependencies in the same project; each holds back the new feature, moving any dependency currently linked elsewhere; follows `updateProjectDependency` `linkedItem` rules), `predecessors` (0–20 Finish-to-Start links with lag 0 from existing in-plan features in the same project to the new feature; refused with `backlog: true`; follows `createProjectLink` rules and incoming-link limits), and `tasks` (0–20 shared, non-blocking tasks with client-generated UUIDv7 IDs linked to the new feature; follows `createProjectTask` rules and workspace open/total task limits). Unknown IDs, items from another project, closed dependencies, or `startPin`/`predecessors` with `backlog: true` return 422 `validation_error` naming the field; any failure rolls back the entire request.
+         *     - Supports `?dryRun=true` + `ApplyChangeRequest` when creating a feature with a group, release, `startPin`, `predecessors`, or `dependencyIds` that moves schedule dates.
          *     - Roles: Project Managers, Project Editors, and workspace admins (FE-AC12). Refused with 409 `project_archived` or 409 `project_read_only` when the project is archived or Completed (R6, R9).
          *     - Sends a `project` live event with the created feature ID (D41).
          */
@@ -4440,6 +4482,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workspaces/{id}/projects/{projectId}/dependency-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dependency categories in a project
+         * @description Returns the ordered list of dependency categories available on the project (`spec-external-dependencies.md` DR8, XD-AC08).
+         *     - Copied from the project's starting track template when the project is created; may be empty if the template had none.
+         *     Roles: Any caller with view access to the project (`ED-AC09`, `XD-AC08`).
+         */
+        get: operations["listProjectDependencyCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workspaces/{id}/projects/{projectId}/dependencies": {
         parameters: {
             query?: never;
@@ -4451,7 +4515,7 @@ export interface paths {
          * List external dependencies in a project
          * @description Returns a paged list of external dependencies in the project (`spec-external-dependencies.md` sections 1–3 and 7, DR1–DR5, P10, P17, C39, C42, D37, D38).
          *     - Paged with `limit` and `cursor`, returning `{ items, nextCursor }` (`nextCursor` is null on the last page; `D37`).
-         *     - Filterable by `status` (repeatable; defaults to `open`), `ownerId` (stakeholder ID), `linkedItemId` (feature, feature group, or release ID), and `overdue` (boolean: `open` and past `dueDate` in the project calendar). Note: "Overdue" is a calculated badge (`overdueWorkingDays > 0` on `open` items), not a status (`C42`).
+         *     - Filterable by `status` (repeatable; defaults to `open`), `categoryId` (repeatable project dependency category ID; DR8, XD-AC08), `ownerId` (stakeholder ID), `linkedItemId` (feature, feature group, or release ID), and `overdue` (boolean: `open` and past `dueDate` in the project calendar). Note: "Overdue" is a calculated badge (`overdueWorkingDays > 0` on `open` items), not a status (`C42`).
          *     - Sortable by `dueDate`, `-dueDate`, `code`, `-code`, `lastChasedAt`, or `-lastChasedAt` (defaults to `dueDate`).
          *     - Each row includes `holdsBack[]` showing what items the dependency is holding back and by how many working days (`DR1`–`DR3`), `overdueWorkingDays`, `lastChasedAt` (`DR5`), and `allowedActions` (`D38`).
          *     Roles: Any caller with view access to the project (`ED-AC09`).
@@ -5663,6 +5727,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/link-title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetch the page title of a web link
+         * @description Fetches the HTML `<title>` of a public `http` or `https` URL for the signed-in user (`design-system.md` FR-9.10, `spec-security-hardening.md` AR13).
+         *     - Only public `http`/`https` URLs without user info on ports 80/443 are fetched; private/loopback/link-local/reserved addresses, non-HTML responses, pages without a title, or timeouts/failures always return `200` with `{ "title": null }` rather than an error (`AR13`).
+         *     - Rate-limited per signed-in user; exceeding the limit returns `429` (`rate_limit_exceeded`) with `Retry-After`.
+         *     Roles: Any signed-in user.
+         */
+        post: operations["getLinkTitle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5693,7 +5780,7 @@ export interface components {
          * @example validation_error
          * @enum {string}
          */
-        ErrorCode: "validation_error" | "unauthorized" | "access_pass_expired" | "session_ended" | "signed_out_elsewhere" | "account_revoked" | "apple_proof_invalid" | "forbidden" | "early_access_required" | "terms_acceptance_required" | "workspace_access_removed" | "workspace_closed" | "recent_sign_in_required" | "outside_scope" | "finance_billing_owner_only" | "tab_above_role" | "role_not_allowed" | "weights_not_rising" | "not_found" | "conflict" | "id_taken" | "access_code_invalid" | "terms_version_not_current" | "last_admin" | "last_manager" | "billing_owner" | "invite_expired" | "invite_used" | "invite_cancelled" | "email_taken" | "account_already_linked" | "person_in_use" | "person_inactive" | "job_role_in_use" | "stakeholder_role_in_use" | "template_default" | "template_last" | "code_taken" | "currency_mismatch" | "currency_locked" | "program_has_open_projects" | "pin_limit_reached" | "already_pinned" | "level_has_active_items" | "status_move_not_allowed" | "reason_required" | "released_feature_locked" | "reopen_one_by_one" | "backlog_item" | "backlog_not_allowed_in_group" | "release_via_group" | "group_has_multiple_features" | "link_loop" | "lag_out_of_range" | "backlog_not_linkable" | "mixed_link_refused" | "duplicate_link" | "self_link" | "assignee_no_access" | "action_task_read_only" | "private_task_assignee" | "choice_not_allowed" | "action_task_closed" | "final_release_exists" | "release_locked" | "backlog_not_allowed_in_release" | "backlog_not_allowed_in_milestone" | "track_in_use" | "track_counted_by_milestone" | "baseline_original_protected" | "project_archived" | "scope_archived" | "project_read_only" | "stakeholder_owns_open_dependencies" | "module_name_taken" | "person_on_project_items" | "preview_stale" | "limit_reached" | "export_not_ready" | "export_expired" | "export_in_progress" | "app_update_required" | "rate_limit_exceeded" | "mcp_access_required" | "mcp_operation_blocked" | "mcp_key_read_only" | "mcp_disabled_for_workspace" | "mcp_key_too_old" | "mcp_key_paused" | "mcp_server_busy" | "payload_too_large" | "internal_error";
+        ErrorCode: "validation_error" | "unauthorized" | "access_pass_expired" | "session_ended" | "signed_out_elsewhere" | "account_revoked" | "apple_proof_invalid" | "forbidden" | "early_access_required" | "terms_acceptance_required" | "workspace_access_removed" | "workspace_closed" | "recent_sign_in_required" | "outside_scope" | "finance_billing_owner_only" | "tab_above_role" | "role_not_allowed" | "weights_not_rising" | "not_found" | "conflict" | "id_taken" | "access_code_invalid" | "code_nothing_new" | "terms_version_not_current" | "last_admin" | "last_manager" | "billing_owner" | "invite_expired" | "invite_used" | "invite_cancelled" | "email_taken" | "account_already_linked" | "person_in_use" | "person_inactive" | "job_role_in_use" | "stakeholder_role_in_use" | "template_default" | "template_last" | "code_taken" | "currency_mismatch" | "currency_locked" | "program_has_open_projects" | "pin_limit_reached" | "already_pinned" | "level_has_active_items" | "status_move_not_allowed" | "reason_required" | "released_feature_locked" | "reopen_one_by_one" | "backlog_item" | "backlog_not_allowed_in_group" | "release_via_group" | "group_has_multiple_features" | "link_loop" | "lag_out_of_range" | "backlog_not_linkable" | "mixed_link_refused" | "duplicate_link" | "self_link" | "assignee_no_access" | "action_task_read_only" | "private_task_assignee" | "choice_not_allowed" | "action_task_closed" | "final_release_exists" | "release_locked" | "backlog_not_allowed_in_release" | "backlog_not_allowed_in_milestone" | "track_in_use" | "track_counted_by_milestone" | "baseline_original_protected" | "project_archived" | "scope_archived" | "project_read_only" | "stakeholder_owns_open_dependencies" | "module_name_taken" | "person_on_project_items" | "preview_stale" | "limit_reached" | "export_not_ready" | "export_expired" | "export_in_progress" | "app_update_required" | "rate_limit_exceeded" | "mcp_access_required" | "mcp_operation_blocked" | "mcp_key_read_only" | "mcp_disabled_for_workspace" | "mcp_key_too_old" | "mcp_key_paused" | "mcp_server_busy" | "payload_too_large" | "internal_error";
         Problem: {
             /**
              * Format: uri
@@ -6368,7 +6455,27 @@ export interface components {
          *           "show": false
          *         }
          *       },
-         *       "mcpAccess": "on"
+         *       "mcpAccess": "on",
+         *       "plan": {
+         *         "tier": "paid",
+         *         "paid": {
+         *           "endsAt": "2027-01-03T10:00:00Z",
+         *           "seats": 5,
+         *           "seatsInUse": 4
+         *         },
+         *         "mcp": {
+         *           "endsAt": "2027-01-03T10:00:00Z"
+         *         },
+         *         "discounts": [
+         *           {
+         *             "target": "plan",
+         *             "percent": 25,
+         *             "duration": "months",
+         *             "months": 6,
+         *             "useBy": "2027-06-30"
+         *           }
+         *         ]
+         *       }
          *     }
          */
         CurrentUserResponse: {
@@ -6399,6 +6506,498 @@ export interface components {
             createdAt: components["schemas"]["Moment"];
             access: components["schemas"]["UserAccessStatus"];
             mcpAccess: components["schemas"]["McpAccessState"];
+            plan: components["schemas"]["PlanSummary"];
+        };
+        /**
+         * @description Plan tier (`paid`, `pre_billing`, or `free`).
+         * @example paid
+         * @enum {string}
+         */
+        PlanTier: "paid" | "pre_billing" | "free";
+        /**
+         * @description How a plan or MCP access record was granted (`code`, `admin`, `apple`, or `stripe`).
+         * @example code
+         * @enum {string}
+         */
+        PlanSource: "code" | "admin" | "apple" | "stripe";
+        /**
+         * @description Summary of the current user's plan, paid seats, MCP access chain end, and saved discounts (spec-codes FR-1.3, FR-6).
+         * @example {
+         *       "tier": "paid",
+         *       "paid": {
+         *         "endsAt": "2027-01-03T10:00:00Z",
+         *         "seats": 5,
+         *         "seatsInUse": 4
+         *       },
+         *       "mcp": {
+         *         "endsAt": "2027-01-03T10:00:00Z"
+         *       },
+         *       "discounts": [
+         *         {
+         *           "target": "plan",
+         *           "percent": 25,
+         *           "duration": "months",
+         *           "months": 6,
+         *           "useBy": "2027-06-30"
+         *         }
+         *       ]
+         *     }
+         */
+        PlanSummary: {
+            tier: components["schemas"]["PlanTier"];
+            /** @description Active paid level summary, or null when the user has no active paid record. */
+            paid: components["schemas"]["PlanPaidSummary"] | null;
+            /** @description Active MCP access summary, or null when the user has no active MCP record. */
+            mcp: components["schemas"]["PlanMcpSummary"] | null;
+            /** @description Saved unused discounts that have not passed their `useBy` date. */
+            discounts: components["schemas"]["PlanDiscount"][];
+        };
+        /**
+         * @description Active paid level summary on `CurrentUserResponse.plan`.
+         * @example {
+         *       "endsAt": "2027-01-03T10:00:00Z",
+         *       "seats": 5,
+         *       "seatsInUse": 4
+         *     }
+         */
+        PlanPaidSummary: {
+            /** @description End of the active paid chain (the end timestamp of the last chained paid record). */
+            endsAt: components["schemas"]["Moment"];
+            /**
+             * @description Effective seat limit across the user's owned workspaces.
+             * @example 5
+             */
+            seats: number;
+            /**
+             * @description Distinct linked users of active people across the user's not-deleted owned workspaces.
+             * @example 4
+             */
+            seatsInUse: number;
+        };
+        /**
+         * @description Active MCP access summary on `CurrentUserResponse.plan`.
+         * @example {
+         *       "endsAt": "2027-01-03T10:00:00Z"
+         *     }
+         */
+        PlanMcpSummary: {
+            /** @description End of the active MCP chain (the end timestamp of the last chained MCP record). */
+            endsAt: components["schemas"]["Moment"];
+        };
+        /**
+         * @description Saved discount for a future plan or MCP purchase (spec-codes FR-6).
+         * @example {
+         *       "target": "plan",
+         *       "percent": 25,
+         *       "duration": "months",
+         *       "months": 6,
+         *       "useBy": "2027-06-30"
+         *     }
+         */
+        PlanDiscount: {
+            /**
+             * @description Product the discount applies to (`plan` or `mcp`).
+             * @example plan
+             * @enum {string}
+             */
+            target: "plan" | "mcp";
+            /**
+             * @description Discount percentage (1 to 100).
+             * @example 25
+             */
+            percent: number;
+            /**
+             * @description How long the discount applies (`once`, `months`, or `forever`).
+             * @example months
+             * @enum {string}
+             */
+            duration: "once" | "months" | "forever";
+            /**
+             * @description Number of months (1 to 36) when `duration` is `months`, otherwise null.
+             * @example 6
+             */
+            months: number | null;
+            /** @description Last calendar date (`YYYY-MM-DD`) on which the discount can be used, or null if it does not expire. */
+            useBy: components["schemas"]["CalendarDate"] | null;
+        };
+        /**
+         * @description Detailed plan state for Settings > Plan (`GET /v1/me/plan`).
+         * @example {
+         *       "tier": "paid",
+         *       "paid": {
+         *         "startsAt": "2026-12-04T10:00:00Z",
+         *         "endsAt": "2027-01-03T10:00:00Z",
+         *         "seats": 5,
+         *         "seatsInUse": 4,
+         *         "source": "code"
+         *       },
+         *       "mcp": {
+         *         "startsAt": "2026-12-04T10:00:00Z",
+         *         "endsAt": "2027-01-03T10:00:00Z",
+         *         "source": "code"
+         *       },
+         *       "discounts": [
+         *         {
+         *           "target": "plan",
+         *           "percent": 25,
+         *           "duration": "months",
+         *           "months": 6,
+         *           "useBy": "2027-06-30"
+         *         }
+         *       ],
+         *       "past": [
+         *         {
+         *           "kind": "paid",
+         *           "source": "code",
+         *           "startsAt": "2026-10-01T10:00:00Z",
+         *           "endsAt": "2026-10-31T10:00:00Z",
+         *           "seats": 5
+         *         },
+         *         {
+         *           "kind": "mcp",
+         *           "source": "admin",
+         *           "startsAt": "2026-09-01T10:00:00Z",
+         *           "endsAt": "2026-10-01T10:00:00Z",
+         *           "seats": null
+         *         }
+         *       ],
+         *       "ownedWorkspaces": {
+         *         "count": 2,
+         *         "limit": 5,
+         *         "items": [
+         *           {
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a201",
+         *             "name": "Product Delivery",
+         *             "tier": "paid",
+         *             "peopleWithAccount": 3,
+         *             "overLimits": []
+         *           },
+         *           {
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a202",
+         *             "name": "Legacy Archive",
+         *             "tier": "paid",
+         *             "peopleWithAccount": 2,
+         *             "overLimits": [
+         *               {
+         *                 "limitKey": "workspace.projects",
+         *                 "kind": "active",
+         *                 "used": 510,
+         *                 "limit": 500
+         *               }
+         *             ]
+         *           }
+         *         ]
+         *       }
+         *     }
+         */
+        MyPlanResponse: {
+            tier: components["schemas"]["PlanTier"];
+            /** @description Active paid level detail, or null when the user has no active paid record. */
+            paid: components["schemas"]["PlanPaidDetail"] | null;
+            /** @description Active MCP access detail, or null when the user has no active MCP record. */
+            mcp: components["schemas"]["PlanMcpDetail"] | null;
+            /** @description Saved unused discounts that have not passed their `useBy` date. */
+            discounts: components["schemas"]["PlanDiscount"][];
+            /** @description Ended paid and MCP records, ordered newest first. */
+            past: components["schemas"]["PlanRecordItem"][];
+            ownedWorkspaces: components["schemas"]["OwnedWorkspacesPlanSummary"];
+        };
+        /**
+         * @description Active paid level detail on `MyPlanResponse`.
+         * @example {
+         *       "startsAt": "2026-12-04T10:00:00Z",
+         *       "endsAt": "2027-01-03T10:00:00Z",
+         *       "seats": 5,
+         *       "seatsInUse": 4,
+         *       "source": "code"
+         *     }
+         */
+        PlanPaidDetail: {
+            startsAt: components["schemas"]["Moment"];
+            /** @description End of the active paid chain (the end timestamp of the last chained paid record). */
+            endsAt: components["schemas"]["Moment"];
+            /** @example 5 */
+            seats: number;
+            /** @example 4 */
+            seatsInUse: number;
+            source: components["schemas"]["PlanSource"];
+        };
+        /**
+         * @description Active MCP access detail on `MyPlanResponse`.
+         * @example {
+         *       "startsAt": "2026-12-04T10:00:00Z",
+         *       "endsAt": "2027-01-03T10:00:00Z",
+         *       "source": "code"
+         *     }
+         */
+        PlanMcpDetail: {
+            startsAt: components["schemas"]["Moment"];
+            /** @description End of the active MCP chain (the end timestamp of the last chained MCP record). */
+            endsAt: components["schemas"]["Moment"];
+            source: components["schemas"]["PlanSource"];
+        };
+        /**
+         * @description Ended paid or MCP access record.
+         * @example {
+         *       "kind": "paid",
+         *       "source": "code",
+         *       "startsAt": "2026-10-01T10:00:00Z",
+         *       "endsAt": "2026-10-31T10:00:00Z",
+         *       "seats": 5
+         *     }
+         */
+        PlanRecordItem: {
+            /**
+             * @description Benefit kind (`paid` or `mcp`).
+             * @example paid
+             * @enum {string}
+             */
+            kind: "paid" | "mcp";
+            source: components["schemas"]["PlanSource"];
+            startsAt: components["schemas"]["Moment"];
+            endsAt: components["schemas"]["Moment"];
+            /**
+             * @description Seat count for `paid` records, or null for `mcp` records.
+             * @example 5
+             */
+            seats: number | null;
+        };
+        /**
+         * @description Count, limit, and per-workspace summary of workspaces owned by the user (active and closed, not yet deleted).
+         * @example {
+         *       "count": 2,
+         *       "limit": 5,
+         *       "items": [
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a201",
+         *           "name": "Product Delivery",
+         *           "tier": "paid",
+         *           "peopleWithAccount": 3,
+         *           "overLimits": []
+         *         },
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a202",
+         *           "name": "Legacy Archive",
+         *           "tier": "paid",
+         *           "peopleWithAccount": 2,
+         *           "overLimits": [
+         *             {
+         *               "limitKey": "workspace.projects",
+         *               "kind": "active",
+         *               "used": 510,
+         *               "limit": 500
+         *             }
+         *           ]
+         *         }
+         *       ]
+         *     }
+         */
+        OwnedWorkspacesPlanSummary: {
+            /**
+             * @description Number of active and closed (not yet deleted) workspaces where the user is billing owner.
+             * @example 2
+             */
+            count: number;
+            /**
+             * @description Maximum owned workspaces allowed for the user (`limits.user.workspaces_owned.active` or user override).
+             * @example 5
+             */
+            limit: number;
+            items: components["schemas"]["OwnedWorkspacePlanItem"][];
+        };
+        /**
+         * @description Plan and limit summary for one workspace owned by the user.
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a202",
+         *       "name": "Legacy Archive",
+         *       "tier": "paid",
+         *       "peopleWithAccount": 2,
+         *       "overLimits": [
+         *         {
+         *           "limitKey": "workspace.projects",
+         *           "kind": "active",
+         *           "used": 510,
+         *           "limit": 500
+         *         }
+         *       ]
+         *     }
+         */
+        OwnedWorkspacePlanItem: {
+            id: components["schemas"]["Id"];
+            /**
+             * @description Workspace name.
+             * @example Legacy Archive
+             */
+            name: string;
+            tier: components["schemas"]["PlanTier"];
+            /**
+             * @description Number of active people with a linked user account in this workspace.
+             * @example 2
+             */
+            peopleWithAccount: number;
+            /** @description Workspace-level limits currently exceeded in this workspace (empty if none). */
+            overLimits: components["schemas"]["WorkspaceOverLimitItem"][];
+        };
+        /**
+         * @description One workspace-level limit currently above its allowed cap.
+         * @example {
+         *       "limitKey": "workspace.projects",
+         *       "kind": "active",
+         *       "used": 510,
+         *       "limit": 500
+         *     }
+         */
+        WorkspaceOverLimitItem: {
+            /**
+             * @description Workspace-level limit key.
+             * @example workspace.projects
+             */
+            limitKey: string;
+            /**
+             * @description Whether the active or total limit is exceeded.
+             * @example active
+             * @enum {string}
+             */
+            kind: "active" | "total";
+            /**
+             * @description Current usage count.
+             * @example 510
+             */
+            used: number;
+            /**
+             * @description Effective limit for this workspace.
+             * @example 500
+             */
+            limit: number;
+        };
+        /**
+         * @example {
+         *       "code": "7K3M-9P2R-4W8X"
+         *     }
+         */
+        UseCodeRequest: {
+            /**
+             * @description 12-character Crockford base32 code (typically formatted `XXXX-XXXX-XXXX`; case, spaces, and dashes are ignored; spec-auth FR-12.6).
+             * @example 7K3M-9P2R-4W8X
+             */
+            code: string;
+        };
+        /**
+         * @description Result of redeeming a code via `POST /v1/me/codes`.
+         * @example {
+         *       "admitted": false,
+         *       "given": {
+         *         "paid": {
+         *           "days": 30,
+         *           "endsAt": "2027-01-03T10:00:00Z",
+         *           "seats": 5
+         *         },
+         *         "mcp": null,
+         *         "discounts": []
+         *       },
+         *       "user": {
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *         "displayName": "Alex Morgan",
+         *         "email": "x7k2m9q4pd@privaterelay.appleid.com",
+         *         "emailIsRelay": true,
+         *         "signInMethods": [
+         *           "apple"
+         *         ],
+         *         "createdAt": "2026-09-27T10:00:00Z",
+         *         "access": {
+         *           "earlyAccess": "admitted",
+         *           "admittedVia": "code",
+         *           "lockedDeletion": null,
+         *           "terms": {
+         *             "state": "accepted",
+         *             "currentVersion": "v1",
+         *             "acceptBy": null
+         *           },
+         *           "privacyNotice": {
+         *             "currentVersion": "v1",
+         *             "show": false
+         *           }
+         *         },
+         *         "mcpAccess": "off",
+         *         "plan": {
+         *           "tier": "paid",
+         *           "paid": {
+         *             "endsAt": "2027-01-03T10:00:00Z",
+         *             "seats": 5,
+         *             "seatsInUse": 4
+         *           },
+         *           "mcp": null,
+         *           "discounts": []
+         *         }
+         *       }
+         *     }
+         */
+        UseCodeResponse: {
+            /**
+             * @description True if this call admitted a previously locked user; false if the user was already admitted.
+             * @example false
+             */
+            admitted: boolean;
+            given: components["schemas"]["UseCodeGiven"];
+            user: components["schemas"]["CurrentUserResponse"];
+        };
+        /**
+         * @description Benefits granted by this code redemption.
+         * @example {
+         *       "paid": {
+         *         "days": 30,
+         *         "endsAt": "2027-01-03T10:00:00Z",
+         *         "seats": 5
+         *       },
+         *       "mcp": null,
+         *       "discounts": []
+         *     }
+         */
+        UseCodeGiven: {
+            /** @description Paid days granted by this code, or null if none. */
+            paid: components["schemas"]["UseCodePaidGrant"] | null;
+            /** @description MCP days granted by this code, or null if none. */
+            mcp: components["schemas"]["UseCodeMcpGrant"] | null;
+            /** @description Only the discounts actually saved by this code (omits discounts that were not better than an already-saved discount). */
+            discounts: components["schemas"]["PlanDiscount"][];
+        };
+        /**
+         * @description Paid level days granted by a code.
+         * @example {
+         *       "days": 30,
+         *       "endsAt": "2027-01-03T10:00:00Z",
+         *       "seats": 5
+         *     }
+         */
+        UseCodePaidGrant: {
+            /**
+             * @description Number of paid days added.
+             * @example 30
+             */
+            days: number;
+            /** @description End timestamp of the resulting paid chain. */
+            endsAt: components["schemas"]["Moment"];
+            /**
+             * @description Seat count granted by this code.
+             * @example 5
+             */
+            seats: number;
+        };
+        /**
+         * @description MCP access days granted by a code.
+         * @example {
+         *       "days": 30,
+         *       "endsAt": "2027-01-03T10:00:00Z"
+         *     }
+         */
+        UseCodeMcpGrant: {
+            /**
+             * @description Number of MCP access days added.
+             * @example 30
+             */
+            days: number;
+            /** @description End timestamp of the resulting MCP chain. */
+            endsAt: components["schemas"]["Moment"];
         };
         /**
          * @example {
@@ -6864,6 +7463,8 @@ export interface components {
          *       "colour": "#7C9EEB",
          *       "baseCurrency": "GBP",
          *       "status": "active",
+         *       "tier": "pre_billing",
+         *       "overLimit": true,
          *       "closedAt": null,
          *       "closesAt": null,
          *       "lastActivityAt": "2026-10-02T18:00:00Z",
@@ -6922,6 +7523,12 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "closed";
+            tier: components["schemas"]["PlanTier"];
+            /**
+             * @description True when any workspace-level limit key exceeds its active or total limit (drives the over-limit strip, `spec-codes.md` FR-4.5).
+             * @example true
+             */
+            overLimit: boolean;
             /**
              * Format: date-time
              * @description UTC timestamp when the workspace was closed, or null if active.
@@ -7660,11 +8267,11 @@ export interface components {
         NotificationItem: {
             id: components["schemas"]["Id"];
             /**
-             * @description Notification category (FR-6.13, C22, `spec-mcp.md` FR-1.9, FR-7.4). `items_assigned` is sent once per bulk task assignee batch (`POST .../tasks/bulk/assignee`). `mcp_key_expiring` and `mcp_key_paused` are account-level notices (`accountLevel: true`, `item: null`) shown in every workspace's bell.
+             * @description Notification category (FR-6.13, C22, `spec-mcp.md` FR-1.9, FR-7.4, `spec-codes.md` FR-4.4). `items_assigned` is sent once per bulk task assignee batch (`POST .../tasks/bulk/assignee`). `mcp_key_expiring`, `mcp_key_paused`, `plan_paid_ending`, and `plan_mcp_ending` are account-level notices (`accountLevel: true`, `item: null`) shown in every workspace's bell.
              * @example item_assigned
              * @enum {string}
              */
-            kind: "export_ready" | "action_task_assigned" | "item_assigned" | "items_assigned" | "access_changed" | "mcp_key_expiring" | "mcp_key_paused";
+            kind: "export_ready" | "action_task_assigned" | "item_assigned" | "items_assigned" | "access_changed" | "mcp_key_expiring" | "mcp_key_paused" | "plan_paid_ending" | "plan_mcp_ending";
             /** @description User who caused the notification, or system actor / null for system-generated notifications (C69). */
             actor: components["schemas"]["ActorReference"] | null;
             /** @description Referenced item linked by the notification (for `items_assigned`, the project with `kind: project`), or null for account-level notifications without a workspace item. */
@@ -9274,6 +9881,16 @@ export interface components {
          *         }
          *       ],
          *       "releaseTracks": [],
+         *       "dependencyCategories": [
+         *         "API",
+         *         "Third-party",
+         *         "Infrastructure",
+         *         "Security",
+         *         "Legal",
+         *         "Design",
+         *         "Data",
+         *         "Approval"
+         *       ],
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -9308,6 +9925,20 @@ export interface components {
             featureTracks: components["schemas"]["TrackTemplateTrackItem"][];
             /** @description Ordered release tracks in this template (up to 10, PI12c). */
             releaseTracks: components["schemas"]["TrackTemplateTrackItem"][];
+            /**
+             * @description Read-only ordered list of starting dependency category names copied to new projects created from this template (not editable in v1; DR8, XD-AC08).
+             * @example [
+             *       "API",
+             *       "Third-party",
+             *       "Infrastructure",
+             *       "Security",
+             *       "Legal",
+             *       "Design",
+             *       "Data",
+             *       "Approval"
+             *     ]
+             */
+            readonly dependencyCategories: string[];
             /** @description Actions the caller may perform on this template (`edit`, `makeDefault`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
             /**
@@ -9358,6 +9989,16 @@ export interface components {
          *             }
          *           ],
          *           "releaseTracks": [],
+         *           "dependencyCategories": [
+         *             "API",
+         *             "Third-party",
+         *             "Infrastructure",
+         *             "Security",
+         *             "Legal",
+         *             "Design",
+         *             "Data",
+         *             "Approval"
+         *           ],
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -9648,14 +10289,62 @@ export interface components {
             items: components["schemas"]["HolidayCatalogDayItem"][];
         };
         /**
-         * @description Usage row for a single item limit key in a workspace or project (`spec-app-shell.md` FR-4, FR-10.9, FR-12.5, C69). A program's own limits report level `project` (`spec-workspace.md` FR-10.9).
+         * @description Per-seat base limits for a key that scales with the billing owner's paid seat count (`spec-codes.md` FR-3.5).
+         * @example {
+         *       "active": 100,
+         *       "total": 500
+         *     }
+         */
+        UsageLimitPerSeat: {
+            /**
+             * @description Per-seat active item limit before multiplying by the billing owner's seat count.
+             * @example 100
+             */
+            active: number;
+            /**
+             * @description Per-seat total kept item limit before multiplying by the billing owner's seat count, or null for limits that have only an active cap.
+             * @example 500
+             */
+            total: number | null;
+        };
+        /**
+         * @description Pooled seat summary for a paid workspace (`spec-codes.md` FR-3.2, FR-9).
+         * @example {
+         *       "seats": 5,
+         *       "inUse": 4,
+         *       "workspaces": 2
+         *     }
+         */
+        WorkspaceUsageSeats: {
+            /**
+             * @description Effective seat limit on the billing owner's active paid plan.
+             * @example 5
+             */
+            seats: number;
+            /**
+             * @description Distinct linked users of active people across every not-deleted workspace owned by the billing owner.
+             * @example 4
+             */
+            inUse: number;
+            /**
+             * @description Number of the billing owner's not-deleted workspaces sharing this seat pool.
+             * @example 2
+             */
+            workspaces: number;
+        };
+        /**
+         * @description Usage row for a single item limit key in a workspace or project (`spec-app-shell.md` FR-4, FR-10.9, FR-12.5, `spec-codes.md` FR-3.2, FR-3.5, C69). A program's own limits report level `project` (`spec-workspace.md` FR-10.9). On `paid`, `workspace.peopleWithAccount` reports the pooled count across the billing owner's workspaces and `activeLimit` equals the owner's seat count.
          * @example {
          *       "limitKey": "workspace.projects",
          *       "level": "workspace",
          *       "active": 4,
-         *       "activeLimit": 10,
+         *       "activeLimit": 500,
          *       "total": 5,
-         *       "totalLimit": 20
+         *       "totalLimit": 2500,
+         *       "perSeat": {
+         *         "active": 100,
+         *         "total": 500
+         *       }
          *     }
          */
         UsageLimitItem: {
@@ -9676,8 +10365,8 @@ export interface components {
              */
             active: number;
             /**
-             * @description Maximum allowed active items for this limit key.
-             * @example 10
+             * @description Maximum allowed active items for this limit key (always the effective total, including after multiplying by seats).
+             * @example 500
              */
             activeLimit: number;
             /**
@@ -9686,14 +10375,22 @@ export interface components {
              */
             total: number | null;
             /**
-             * @description Maximum allowed total kept items for this limit key, or null for limits that have only an active cap.
-             * @example 20
+             * @description Maximum allowed total kept items for this limit key (always the effective total), or null for limits that have only an active cap.
+             * @example 2500
              */
             totalLimit: number | null;
+            /** @description Per-seat base values when this limit scales with the billing owner's paid seats (unless overridden at the workspace level), or null when the limit is fixed (`spec-codes.md` FR-3.5). */
+            perSeat: components["schemas"]["UsageLimitPerSeat"] | null;
         };
         /**
-         * @description Current workspace usage against each item limit plus today's API and MCP call counters (FR-10.9, FR-12.5, `spec-app-shell.md` FR-4, `spec-mcp.md` FR-7.1, FR-7.2, C69).
+         * @description Current workspace usage against each item limit plus workspace tier, pooled seat summary (paid only), and today's API and MCP call counters (FR-10.9, FR-12.5, `spec-app-shell.md` FR-4, `spec-mcp.md` FR-7.1, FR-7.2, `spec-codes.md` FR-3.2, FR-3.5, FR-9, C69).
          * @example {
+         *       "tier": "paid",
+         *       "seats": {
+         *         "seats": 5,
+         *         "inUse": 4,
+         *         "workspaces": 2
+         *       },
          *       "apiCallsToday": 142,
          *       "mcpCallsToday": 38,
          *       "mcpDailyLimit": 20000,
@@ -9702,33 +10399,46 @@ export interface components {
          *           "limitKey": "workspace.programs",
          *           "level": "workspace",
          *           "active": 1,
-         *           "activeLimit": 5,
+         *           "activeLimit": 250,
          *           "total": 1,
-         *           "totalLimit": 10
+         *           "totalLimit": 1000,
+         *           "perSeat": {
+         *             "active": 50,
+         *             "total": 200
+         *           }
          *         },
          *         {
          *           "limitKey": "workspace.projects",
          *           "level": "workspace",
          *           "active": 4,
-         *           "activeLimit": 10,
+         *           "activeLimit": 500,
          *           "total": 5,
-         *           "totalLimit": 20
+         *           "totalLimit": 2500,
+         *           "perSeat": {
+         *             "active": 100,
+         *             "total": 500
+         *           }
          *         },
          *         {
          *           "limitKey": "workspace.tasks",
          *           "level": "workspace",
          *           "active": 84,
-         *           "activeLimit": 1000,
+         *           "activeLimit": 50000,
          *           "total": 230,
-         *           "totalLimit": 5000
+         *           "totalLimit": 500000,
+         *           "perSeat": {
+         *             "active": 10000,
+         *             "total": 100000
+         *           }
          *         },
          *         {
          *           "limitKey": "workspace.peopleWithAccount",
          *           "level": "workspace",
-         *           "active": 5,
-         *           "activeLimit": 10,
+         *           "active": 4,
+         *           "activeLimit": 5,
          *           "total": null,
-         *           "totalLimit": null
+         *           "totalLimit": null,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "workspace.peopleWithoutAccount",
@@ -9736,12 +10446,28 @@ export interface components {
          *           "active": 3,
          *           "activeLimit": 20,
          *           "total": 4,
-         *           "totalLimit": 40
+         *           "totalLimit": 40,
+         *           "perSeat": {
+         *             "active": 4,
+         *             "total": 8
+         *           }
+         *         },
+         *         {
+         *           "limitKey": "workspace.templates",
+         *           "level": "workspace",
+         *           "active": 3,
+         *           "activeLimit": 20,
+         *           "total": null,
+         *           "totalLimit": null,
+         *           "perSeat": null
          *         }
          *       ]
          *     }
          */
         WorkspaceUsageResponse: {
+            tier: components["schemas"]["PlanTier"];
+            /** @description Pooled seat summary across the billing owner's workspaces when `tier` is `paid`, or null on non-paid tiers (`spec-codes.md` FR-3.2, FR-9). */
+            seats: components["schemas"]["WorkspaceUsageSeats"] | null;
             /**
              * @description Total API calls (excluding MCP calls) made in this workspace today (UTC day; `spec-app-shell.md` FR-4.2, `spec-starting-values.md` E).
              * @example 142
@@ -10025,6 +10751,7 @@ export interface components {
          *       "expectedFinish": "2026-12-12",
          *       "actualFinish": null,
          *       "workingDaysLeft": 24,
+         *       "createdOn": "2026-10-01",
          *       "health": {
          *         "colour": "green",
          *         "firstReason": null
@@ -10106,6 +10833,8 @@ export interface components {
              * @example 24
              */
             workingDaysLeft: number | null;
+            /** @description Calendar date the project was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             health: components["schemas"]["ProjectHealthSummary"];
             /** @description Actions the caller may perform on this project (`edit`, `start`, `complete`, `hold`, `resume`, `cancel`, `reopen`, `archive`, `restore`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
@@ -10133,6 +10862,7 @@ export interface components {
          *           "plannedFinish": "2026-12-10",
          *           "expectedFinish": "2026-12-12",
          *           "workingDaysLeft": 24,
+         *           "createdOn": "2026-10-01",
          *           "health": {
          *             "colour": "green",
          *             "firstReason": null
@@ -10182,6 +10912,7 @@ export interface components {
          *       "description": "Retail mobile banking app for iOS and Android.",
          *       "plannedStart": "2026-10-01",
          *       "targetEnd": "2026-12-15",
+         *       "createdOn": "2026-10-01",
          *       "currency": "USD",
          *       "programId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a850",
          *       "trackTemplateId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a980",
@@ -10238,6 +10969,8 @@ export interface components {
             trackTemplateId?: components["schemas"]["Id"] | null;
             calendar?: components["schemas"]["CreateProjectCalendarInput"];
             levels?: components["schemas"]["ProjectLevelsInput"];
+            /** @description Optional calendar date the project was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Figures shown in the resume dialog when the project is On Hold (spec-project-core R8, R11; UI 6.5, BF9). The resume dialog pre-fills `shiftDays` with `pausedWorkingDays`.
@@ -10386,6 +11119,7 @@ export interface components {
          *         },
          *         "milestonePaceEnabled": true
          *       },
+         *       "createdOn": "2026-10-01",
          *       "createdAt": "2026-10-01T09:00:00Z",
          *       "updatedAt": "2026-10-23T14:30:00Z",
          *       "allowedActions": [
@@ -10514,6 +11248,8 @@ export interface components {
             hasData: components["schemas"]["ProjectHasDataSummary"];
             health: components["schemas"]["ProjectHealthSummary"];
             settings: components["schemas"]["ProjectSettings"];
+            /** @description Calendar date the project was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             createdAt: components["schemas"]["Moment"];
             updatedAt: components["schemas"]["Moment"];
             /** @description Actions and status moves the caller may perform on this project (`edit`, `start`, `complete`, `hold`, `resume`, `cancel`, `reopen`, `archive`, `restore`, `delete`; D38, PC-AC06, C28). */
@@ -10523,6 +11259,7 @@ export interface components {
          * @example {
          *       "name": "Mobile Banking App",
          *       "targetEnd": "2026-12-20",
+         *       "createdOn": "2026-10-01",
          *       "basedOnVersion": 7,
          *       "decisions": []
          *     }
@@ -10549,6 +11286,8 @@ export interface components {
             currency?: string;
             levels?: components["schemas"]["ProjectLevelsInput"];
             settings?: components["schemas"]["ProjectSettingsInput"];
+            /** @description Updated calendar date the project was created (after today returns 422 `validation_error` on field `createdOn`; never appears in `dryRun` change previews; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /** @description Returns `ProjectDetail` when the change is applied (`dryRun=false`), or `ChangePreview` when previewing (`?dryRun=true`; D35). */
         ProjectDetailOrPreviewResponse: components["schemas"]["ProjectDetail"] | components["schemas"]["ChangePreview"];
@@ -11238,6 +11977,7 @@ export interface components {
          *       "escalationLevel": 1,
          *       "isSpoc": true,
          *       "openDependenciesOwned": 1,
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -11301,6 +12041,8 @@ export interface components {
              * @example 1
              */
             openDependenciesOwned: number;
+            /** @description Calendar date the stakeholder was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @description Actions the caller may perform on this stakeholder (`edit`, `makeSpoc`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -11322,6 +12064,7 @@ export interface components {
          *           "escalationLevel": 1,
          *           "isSpoc": true,
          *           "openDependenciesOwned": 1,
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -11366,7 +12109,8 @@ export interface components {
          *       "mobile": "+94 77 123 4567",
          *       "roleId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a970",
          *       "escalationLevel": 1,
-         *       "isSpoc": true
+         *       "isSpoc": true,
+         *       "createdOn": "2026-10-01"
          *     }
          */
         CreateStakeholderRequest: {
@@ -11407,12 +12151,15 @@ export interface components {
              * @example true
              */
             isSpoc: boolean;
+            /** @description Optional calendar date the stakeholder was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Partial update request for a stakeholder (SR1–SR3).
          * @example {
          *       "designation": "SVP Digital Channels",
-         *       "escalationLevel": 1
+         *       "escalationLevel": 1,
+         *       "createdOn": "2026-10-01"
          *     }
          */
         UpdateStakeholderRequest: {
@@ -11445,6 +12192,8 @@ export interface components {
              * @enum {integer|null}
              */
             escalationLevel?: 1 | 2 | 3 | null;
+            /** @description Updated calendar date the stakeholder was created (after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Request for a project inside a program to choose its own SPOC from the program's stakeholder list (SR4, SK-AC03).
@@ -11928,6 +12677,7 @@ export interface components {
          *       "title": "Review 2026 Sri Lanka Mercantile holiday update",
          *       "actionKind": "holidayUpdate",
          *       "dueDate": "2026-10-25",
+         *       "createdOn": "2026-10-01",
          *       "relatedItem": null
          *     }
          */
@@ -11949,6 +12699,8 @@ export interface components {
              */
             actionKind: string;
             dueDate: components["schemas"]["CalendarDate"] | null;
+            /** @description Created on (`spec-principles.md` P19) */
+            createdOn: components["schemas"]["CalendarDate"];
             relatedItem: components["schemas"]["ItemReference"] | null;
         };
         /**
@@ -11962,6 +12714,7 @@ export interface components {
          *           "title": "Review 2026 Sri Lanka Mercantile holiday update",
          *           "actionKind": "holidayUpdate",
          *           "dueDate": "2026-10-25",
+         *           "createdOn": "2026-10-01",
          *           "relatedItem": null
          *         }
          *       ],
@@ -12220,6 +12973,7 @@ export interface components {
          *             "title": "Review 2026 Sri Lanka Mercantile holiday update",
          *             "actionKind": "holidayUpdate",
          *             "dueDate": "2026-10-25",
+         *             "createdOn": "2026-10-01",
          *             "relatedItem": null
          *           }
          *         ],
@@ -12340,7 +13094,8 @@ export interface components {
          *           "active": 12,
          *           "activeLimit": 200,
          *           "total": 15,
-         *           "totalLimit": 500
+         *           "totalLimit": 500,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.featureGroups",
@@ -12348,7 +13103,8 @@ export interface components {
          *           "active": 3,
          *           "activeLimit": 30,
          *           "total": 4,
-         *           "totalLimit": 60
+         *           "totalLimit": 60,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.sharedTasks",
@@ -12356,7 +13112,8 @@ export interface components {
          *           "active": 5,
          *           "activeLimit": 100,
          *           "total": 12,
-         *           "totalLimit": 300
+         *           "totalLimit": 300,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.releases",
@@ -12364,7 +13121,8 @@ export interface components {
          *           "active": 2,
          *           "activeLimit": 20,
          *           "total": 3,
-         *           "totalLimit": 50
+         *           "totalLimit": 50,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.milestones",
@@ -12372,7 +13130,8 @@ export interface components {
          *           "active": 0,
          *           "activeLimit": 20,
          *           "total": 0,
-         *           "totalLimit": 50
+         *           "totalLimit": 50,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.dependencies",
@@ -12380,7 +13139,8 @@ export interface components {
          *           "active": 4,
          *           "activeLimit": 50,
          *           "total": 6,
-         *           "totalLimit": 150
+         *           "totalLimit": 150,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.stakeholders",
@@ -12388,7 +13148,8 @@ export interface components {
          *           "active": 3,
          *           "activeLimit": 20,
          *           "total": 3,
-         *           "totalLimit": 100
+         *           "totalLimit": 100,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.modules",
@@ -12396,7 +13157,8 @@ export interface components {
          *           "active": 5,
          *           "activeLimit": 25,
          *           "total": null,
-         *           "totalLimit": null
+         *           "totalLimit": null,
+         *           "perSeat": null
          *         },
          *         {
          *           "limitKey": "project.baselines",
@@ -12404,7 +13166,8 @@ export interface components {
          *           "active": 1,
          *           "activeLimit": 10,
          *           "total": null,
-         *           "totalLimit": null
+         *           "totalLimit": null,
+         *           "perSeat": null
          *         }
          *       ]
          *     }
@@ -12645,6 +13408,7 @@ export interface components {
          *       ],
          *       "warnings": [],
          *       "drift": null,
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -12770,6 +13534,8 @@ export interface components {
             warnings: components["schemas"]["FeatureWarning"][];
             /** @description Baseline drift when `baselineId` was supplied on the query, or null otherwise (BL3). */
             drift: components["schemas"]["ItemBaselineDrift"] | null;
+            /** @description Calendar date the feature (or Backlog idea) was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @description Actions the caller may take on this feature (`edit`, `changeStatus`, `releaseStatusPin`, `pinStart`, `releaseStartPin`, `addToPlan`, `drop`, `restore`, `setGroup`, `setRelease`, `setModules`, `convertToGroup`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -12899,6 +13665,7 @@ export interface components {
          *       ],
          *       "warnings": [],
          *       "drift": null,
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -13063,6 +13830,7 @@ export interface components {
          *           "milestones": [],
          *           "warnings": [],
          *           "drift": null,
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -13088,6 +13856,38 @@ export interface components {
             groupBy?: "group" | "release" | "module" | "status" | null;
         };
         /**
+         * @description Predecessor feature that comes before the new feature via a Finish-to-Start (`FS`) link with `lagDays: 0` (`spec-features.md` section 4d, FE-AC14).
+         * @example {
+         *       "featureId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a600"
+         *     }
+         */
+        CreateFeaturePredecessorInput: {
+            /** @description ID of an existing in-plan feature in the same project (unknown ID, feature from another project, or Backlog idea returns 422 `validation_error` on field `predecessors`). */
+            featureId: components["schemas"]["Id"];
+        };
+        /**
+         * @description Shared, non-blocking (`blocks: false`) task created linked to the new feature in the same transaction (`spec-features.md` section 4d, FE-AC14, FE-AC15, D33).
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *       "name": "Register production Service ID",
+         *       "dueDate": "2026-10-12",
+         *       "assigneePersonId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950"
+         *     }
+         */
+        CreateFeatureTaskInput: {
+            /** @description Client-generated UUIDv7 identifier (D33). */
+            id: components["schemas"]["Id"];
+            /**
+             * @description Task title (1–200 characters).
+             * @example Register production Service ID
+             */
+            name: string;
+            /** @description Optional due date for the task. */
+            dueDate?: components["schemas"]["CalendarDate"] | null;
+            /** @description Optional person ID from the workspace people pool (unknown ID or person from another workspace returns 422 `validation_error` on field `tasks`). */
+            assigneePersonId?: components["schemas"]["Id"] | null;
+        };
+        /**
          * @example {
          *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a601",
          *       "name": "Apple Sign In",
@@ -13103,6 +13903,31 @@ export interface components {
          *       "releaseId": null,
          *       "moduleIds": [
          *         "01923f6e-5c42-7a1a-96e5-4d2c8fb6a840"
+         *       ],
+         *       "createdOn": "2026-10-01",
+         *       "startPin": "2026-10-15",
+         *       "dependencyIds": [
+         *         "01923f6e-5c42-7a1a-96e5-4d2c8fb6a910",
+         *         "01923f6e-5c42-7a1a-96e5-4d2c8fb6a911"
+         *       ],
+         *       "predecessors": [
+         *         {
+         *           "featureId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a600"
+         *         }
+         *       ],
+         *       "tasks": [
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *           "name": "Register production Service ID",
+         *           "dueDate": "2026-10-12",
+         *           "assigneePersonId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950"
+         *         },
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a672",
+         *           "name": "Verify web callback domain",
+         *           "dueDate": null,
+         *           "assigneePersonId": null
+         *         }
          *       ]
          *     }
          */
@@ -13143,10 +13968,21 @@ export interface components {
             releaseId?: components["schemas"]["Id"] | null;
             /** @description Optional list of project module IDs to tag on the feature (MO2). */
             moduleIds?: components["schemas"]["Id"][];
+            /** @description Optional calendar date the feature (or Backlog idea) was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
+            /** @description Optional pinned planned start date for the new feature, or null for unpinned (follows `setFeatureStartPin` rules; refused with 422 `validation_error` on field `startPin` when `backlog` is true; `spec-features.md` section 4d, FE-AC14). */
+            startPin?: components["schemas"]["CalendarDate"] | null;
+            /** @description Optional list of 0–50 open external dependency IDs in the same project that hold back the new feature (follows `updateProjectDependency` `linkedItem` rules; a dependency currently linked to another item moves to the new feature; unknown ID, dependency from another project, or closed dependency returns 422 `validation_error` on field `dependencyIds`; allowed for Backlog ideas; `spec-features.md` section 4d, FE-AC14, FE-AC15). */
+            dependencyIds?: components["schemas"]["Id"][];
+            /** @description Optional list of 0–20 predecessor features, each creating a Finish-to-Start (`FS`) link with `lagDays: 0` from that feature to the new feature (follows `createProjectLink` rules and incoming-link limits; refused with 422 `validation_error` on field `predecessors` when `backlog` is true or when an ID is unknown, from another project, or a Backlog idea; `spec-features.md` section 4d, FE-AC14). */
+            predecessors?: components["schemas"]["CreateFeaturePredecessorInput"][];
+            /** @description Optional list of 0–20 shared, non-blocking (`blocks: false`) tasks to create linked to the new feature in the same transaction (client-generated UUIDv7 IDs; follows `createProjectTask` rules and workspace open/total task limits; unknown `assigneePersonId` returns 422 `validation_error` on field `tasks`; allowed for Backlog ideas; `spec-features.md` section 4d, FE-AC14, FE-AC15). */
+            tasks?: components["schemas"]["CreateFeatureTaskInput"][];
         };
         /**
          * @example {
          *       "length": 7,
+         *       "createdOn": "2026-10-01",
          *       "basedOnVersion": 7,
          *       "decisions": [
          *         {
@@ -13175,6 +14011,8 @@ export interface components {
             internalOnly?: boolean;
             /** @description Updated completion date for a `done` feature (can be the same day as start, never before start, never in the future; FE-AC09). */
             completionDate?: components["schemas"]["CalendarDate"];
+            /** @description Updated calendar date the feature was created (after today returns 422 `validation_error` on field `createdOn`; never appears in `dryRun` change previews; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /** @description Returns `FeatureDetail` when the change is applied (`dryRun=false`), or `ChangePreview` when previewing (`?dryRun=true`; D35). */
         FeatureDetailOrPreviewResponse: components["schemas"]["FeatureDetail"] | components["schemas"]["ChangePreview"];
@@ -13699,6 +14537,7 @@ export interface components {
          *       ],
          *       "drift": null,
          *       "warnings": [],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -13794,6 +14633,8 @@ export interface components {
             drift: components["schemas"]["ItemBaselineDrift"] | null;
             /** @description Active warnings on this group (e.g. `feature_outside_group_pin` when a member feature's dates fall outside the group's pin; GR3). */
             warnings: components["schemas"]["FeatureWarning"][];
+            /** @description Calendar date the feature group was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @description Actions the caller may take on this feature group (`edit`, `pin`, `releasePin`, `addFeatures`, `setRelease`, `convertToFeature`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -13857,6 +14698,7 @@ export interface components {
          *       ],
          *       "drift": null,
          *       "warnings": [],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -13958,6 +14800,7 @@ export interface components {
          *           ],
          *           "drift": null,
          *           "warnings": [],
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -14005,7 +14848,8 @@ export interface components {
          *         "start": "2026-10-05",
          *         "end": "2026-10-30"
          *       },
-         *       "releaseId": null
+         *       "releaseId": null,
+         *       "createdOn": "2026-10-01"
          *     }
          */
         CreateFeatureGroupRequest: {
@@ -14034,11 +14878,14 @@ export interface components {
             } | null;
             /** @description Optional release ID for the group (RR1). */
             releaseId?: components["schemas"]["Id"] | null;
+            /** @description Optional calendar date the feature group was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Partial update request for a feature group's name, Markdown details, or internal-only flag (`spec-feature-groups.md` section 1).
          * @example {
-         *       "name": "Authentication & Passkeys"
+         *       "name": "Authentication & Passkeys",
+         *       "createdOn": "2026-10-01"
          *     }
          */
         UpdateFeatureGroupRequest: {
@@ -14046,6 +14893,8 @@ export interface components {
             name?: string;
             details?: string | null;
             internalOnly?: boolean;
+            /** @description Updated calendar date the feature group was created (after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Complete ordered list of feature group IDs in the project (`PUT .../feature-groups/reorder`).
@@ -14587,6 +15436,7 @@ export interface components {
          *       "choices": [],
          *       "answer": null,
          *       "autoAnswerAt": null,
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -14687,6 +15537,8 @@ export interface components {
             answer: components["schemas"]["ActionTaskAnswer"] | null;
             /** @description UTC timestamp when the daily job will auto-answer this action task if nobody answers (`memberLeft`: Keep after 30 days; `holidayChange`: Approve after 7 days or day before the holiday date, C13, TR5, CR3.3), or null. */
             autoAnswerAt: components["schemas"]["Moment"] | null;
+            /** @description Calendar date the task was created (editable on normal tasks; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @description Actions the caller may take on this task (`edit`, `setBlocks`, `makePrivate`, `makeShared`, `done`, `reopen`, `delete`, `answer`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -14732,6 +15584,7 @@ export interface components {
          *           "choices": [],
          *           "answer": null,
          *           "autoAnswerAt": null,
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -14780,6 +15633,7 @@ export interface components {
          *       "blocks": true,
          *       "private": false,
          *       "confirmOutsideAccess": false,
+         *       "createdOn": "2026-10-01",
          *       "basedOnVersion": 7,
          *       "decisions": []
          *     }
@@ -14820,10 +15674,13 @@ export interface components {
              * @default false
              */
             confirmOutsideAccess: boolean;
+            /** @description Optional calendar date the task was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @example {
          *       "dueDate": "2026-10-09",
+         *       "createdOn": "2026-10-01",
          *       "basedOnVersion": 7,
          *       "decisions": []
          *     }
@@ -14849,6 +15706,8 @@ export interface components {
              * @default false
              */
             confirmOutsideAccess: boolean;
+            /** @description Updated calendar date the task was created (after today returns 422 `validation_error` on field `createdOn`; never appears in `dryRun` change previews; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @example {
@@ -15007,6 +15866,7 @@ export interface components {
          *       ],
          *       "answer": null,
          *       "autoAnswerAt": null,
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "answer",
@@ -15079,6 +15939,7 @@ export interface components {
          *           ],
          *           "answer": null,
          *           "autoAnswerAt": null,
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "answer",
@@ -15259,6 +16120,7 @@ export interface components {
          *       ],
          *       "drift": null,
          *       "warnings": [],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -15375,6 +16237,8 @@ export interface components {
             drift: components["schemas"]["ItemBaselineDrift"] | null;
             /** @description Active warnings on this release (e.g. target date cannot be met RR5/RE-AC08, open blocking task or dependency RR7/RE-AC07). */
             warnings: components["schemas"]["FeatureWarning"][];
+            /** @description Calendar date the release was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @description Actions the caller may take on this release (`edit`, `manageMembers`, `release`, `cancel`, `restore`, `setStatus`, `releaseStatusPin`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -15425,6 +16289,7 @@ export interface components {
          *       ],
          *       "drift": null,
          *       "warnings": [],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -15535,6 +16400,7 @@ export interface components {
          *           ],
          *           "drift": null,
          *           "warnings": [],
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -15569,7 +16435,8 @@ export interface components {
          *       "name": "Core Auth Release",
          *       "details": "First shipping cut covering Sign in with Apple and session management.",
          *       "internalOnly": false,
-         *       "isFinal": false
+         *       "isFinal": false,
+         *       "createdOn": "2026-10-01"
          *     }
          */
         CreateProjectReleaseRequest: {
@@ -15597,13 +16464,16 @@ export interface components {
              * @example false
              */
             isFinal: boolean;
+            /** @description Optional calendar date the release was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Partial update request for a release (`spec-releases.md` sections 1 and 3, RR6, RE-AC06, C43).
          *     - Setting `isFinal: true` when another non-cancelled final release exists in the project is refused with 409 `final_release_exists` (RR6, RE-AC06).
          * @example {
          *       "name": "Core Auth Release v1.1",
-         *       "isFinal": true
+         *       "isFinal": true,
+         *       "createdOn": "2026-10-01"
          *     }
          */
         UpdateProjectReleaseRequest: {
@@ -15613,6 +16483,8 @@ export interface components {
             internalOnly?: boolean;
             /** @description Whether this release carries the final release tag (at most one non-cancelled final release per project; RR6, RE-AC06). */
             isFinal?: boolean;
+            /** @description Updated calendar date the release was created (after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Member feature groups and features in a release, plus Done features in the project that are in no release (`Ready to ship`, `spec-releases.md` RR1, RR9, RE-AC01, RE-AC02).
@@ -16246,6 +17118,7 @@ export interface components {
          *       },
          *       "drift": null,
          *       "warnings": [],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -16356,6 +17229,8 @@ export interface components {
             drift: components["schemas"]["ItemBaselineDrift"] | null;
             /** @description Active warnings on this milestone (e.g. `expected_after_target` naming the features causing `expectedDate > targetDate`; MR2, MI-AC04). */
             warnings: components["schemas"]["FeatureWarning"][];
+            /** @description Calendar date the milestone was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @description Actions the caller may take on this milestone (`edit`, `setLinks`, `achieve`, `reopen`, `cancel`, `restore`, `releaseStatusPin`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -16407,6 +17282,7 @@ export interface components {
          *       },
          *       "drift": null,
          *       "warnings": [],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -16542,6 +17418,7 @@ export interface components {
          *           },
          *           "drift": null,
          *           "warnings": [],
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -16587,7 +17464,8 @@ export interface components {
          *       "featureIds": [],
          *       "groupIds": [
          *         "01923f6e-5c42-7a1a-96e5-4d2c8fb6a610"
-         *       ]
+         *       ],
+         *       "createdOn": "2026-10-01"
          *     }
          */
         CreateProjectMilestoneRequest: {
@@ -16619,11 +17497,14 @@ export interface components {
             featureIds?: components["schemas"]["Id"][];
             /** @description Optional initial list of feature group IDs to link to this milestone (MR1, MI-AC02). */
             groupIds?: components["schemas"]["Id"][];
+            /** @description Optional calendar date the milestone was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Partial update request for a milestone's name, details, internal-only flag, target date, counts configuration, or achieved date (`spec-milestones.md` sections 1 and 3, MI-AC01).
          * @example {
-         *       "targetDate": "2026-10-19"
+         *       "targetDate": "2026-10-19",
+         *       "createdOn": "2026-10-01"
          *     }
          */
         UpdateProjectMilestoneRequest: {
@@ -16636,6 +17517,8 @@ export interface components {
             counts?: components["schemas"]["MilestoneCountsInput"];
             /** @description Updated achieved date when `status` is `achieved` (MR3). */
             achievedDate?: components["schemas"]["CalendarDate"] | null;
+            /** @description Updated calendar date the milestone was created (after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Request body to replace the features and feature groups linked to a milestone (`PUT .../milestones/{milestoneId}/links`; `spec-milestones.md` MR1, MI-AC02, FS10).
@@ -19315,6 +20198,40 @@ export interface components {
             text: string;
         };
         /**
+         * @description Dependency category from a project's dependency category list (`spec-external-dependencies.md` DR8, XD-AC08).
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+         *       "name": "API"
+         *     }
+         */
+        DependencyCategoryItem: {
+            id: components["schemas"]["Id"];
+            /**
+             * @description Display name of the dependency category (e.g. `API`, `Security`, `Approval`; DR8).
+             * @example API
+             */
+            name: string;
+        };
+        /**
+         * @description Ordered list of dependency categories available in a project (`spec-external-dependencies.md` DR8, XD-AC08).
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+         *           "name": "API"
+         *         },
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a961",
+         *           "name": "Security"
+         *         }
+         *       ]
+         *     }
+         */
+        ProjectDependencyCategoryListResponse: {
+            /** @description Project dependency categories in list order. */
+            items: components["schemas"]["DependencyCategoryItem"][];
+        };
+        /**
          * @description External dependency row combining stored fields (`id`, `code`, `name`, `details`, `link`, `internalOnly`, `owner`, `linkedItem`, `dueDate`, `resolvedDate`, `status`, `statusReason`) and server-calculated fields (`overdueWorkingDays`, `lastChasedAt`, `holdsBack[]`, `allowedActions[]`; `spec-external-dependencies.md` sections 1–4 and 7, DR1–DR5, P10, P17, C39, C42, D38).
          * @example {
          *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a650",
@@ -19326,6 +20243,10 @@ export interface components {
          *         "title": "PG-442 Sandbox Credentials Request"
          *       },
          *       "internalOnly": false,
+         *       "category": {
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+         *         "name": "API"
+         *       },
          *       "owner": {
          *         "kind": "stakeholder",
          *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -19357,6 +20278,7 @@ export interface components {
          *           "text": "Holding F-14 Session Refresh back by 3 working days"
          *         }
          *       ],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -19415,6 +20337,8 @@ export interface components {
              * @example false
              */
             internalOnly: boolean;
+            /** @description Optional dependency category from this project's dependency category list, or null (`spec-external-dependencies.md` DR8, XD-AC08). */
+            category: components["schemas"]["DependencyCategoryItem"] | null;
             /** @description Stakeholder from this project's stakeholder list who is responsible on the outside (`kind: stakeholder`), or null (`spec-external-dependencies.md` section 1, DR4). */
             owner: components["schemas"]["ItemReference"] | null;
             /** @description Linked `feature` (Backlog allowed — no scheduling effect until in the plan, C39), `featureGroup`, or `release`, or null (`spec-external-dependencies.md` section 1, DR1–DR2, C39). */
@@ -19438,6 +20362,8 @@ export interface components {
             lastChasedAt: components["schemas"]["CalendarDate"] | null;
             /** @description Items held back or warned by this dependency and by how many working days (`spec-external-dependencies.md` DR1–DR3, section 7). */
             holdsBack: components["schemas"]["DependencyHoldsBackItem"][];
+            /** @description Calendar date the external dependency was created (editable; never after today; P19, PP-AC08). */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @description Actions the caller may take on this dependency (`edit`, `resolve`, `reopen`, `cancel`, `restore`, `chase`, `delete`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -19489,6 +20415,10 @@ export interface components {
          *         "title": "PG-442 Sandbox Credentials Request"
          *       },
          *       "internalOnly": false,
+         *       "category": {
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+         *         "name": "API"
+         *       },
          *       "owner": {
          *         "kind": "stakeholder",
          *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -19520,6 +20450,7 @@ export interface components {
          *           "text": "Holding F-14 Session Refresh back by 3 working days"
          *         }
          *       ],
+         *       "createdOn": "2026-10-01",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -19594,6 +20525,10 @@ export interface components {
          *             "title": "PG-442 Sandbox Credentials Request"
          *           },
          *           "internalOnly": false,
+         *           "category": {
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+         *             "name": "API"
+         *           },
          *           "owner": {
          *             "kind": "stakeholder",
          *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -19625,6 +20560,58 @@ export interface components {
          *               "text": "Holding F-14 Session Refresh back by 3 working days"
          *             }
          *           ],
+         *           "createdOn": "2026-10-01",
+         *           "allowedActions": [
+         *             {
+         *               "action": "edit",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             },
+         *             {
+         *               "action": "resolve",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             },
+         *             {
+         *               "action": "cancel",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             },
+         *             {
+         *               "action": "chase",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             },
+         *             {
+         *               "action": "delete",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             }
+         *           ]
+         *         },
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a651",
+         *           "code": "D-4",
+         *           "name": "Board sign-off on launch copy",
+         *           "details": null,
+         *           "link": null,
+         *           "internalOnly": false,
+         *           "category": null,
+         *           "owner": null,
+         *           "linkedItem": null,
+         *           "dueDate": "2026-10-28",
+         *           "resolvedDate": null,
+         *           "status": "open",
+         *           "statusReason": null,
+         *           "overdueWorkingDays": 0,
+         *           "lastChasedAt": null,
+         *           "holdsBack": [],
+         *           "createdOn": "2026-10-05",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -19677,11 +20664,13 @@ export interface components {
          *         "title": "PG-442 Sandbox Credentials Request"
          *       },
          *       "internalOnly": false,
+         *       "categoryId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
          *       "ownerId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
          *       "linkedItem": {
          *         "kind": "feature",
          *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a602"
          *       },
+         *       "createdOn": "2026-10-01",
          *       "basedOnVersion": 7,
          *       "decisions": []
          *     }
@@ -19713,16 +20702,25 @@ export interface components {
              */
             internalOnly: boolean;
             /**
+             * @description Optional dependency category ID from this project's dependency category list (unknown ID or a category from another project returns 422 `validation_error`; DR8, XD-AC08).
+             * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a960
+             */
+            categoryId?: components["schemas"]["Id"] | null;
+            /**
              * @description Optional stakeholder ID from this project's stakeholder list (`spec-external-dependencies.md` section 1, DR4).
              * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a821
              */
             ownerId?: components["schemas"]["Id"] | null;
             /** @description Optional linked `feature` (Backlog allowed, C39), `featureGroup`, or `release` (`spec-external-dependencies.md` section 1, DR1–DR2). */
             linkedItem?: components["schemas"]["DependencyLinkedItemInput"] | null;
+            /** @description Optional calendar date the external dependency was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @example {
          *       "dueDate": "2026-10-27",
+         *       "categoryId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+         *       "createdOn": "2026-10-01",
          *       "basedOnVersion": 7,
          *       "decisions": []
          *     }
@@ -19744,10 +20742,14 @@ export interface components {
             link?: components["schemas"]["FeatureWebLink"] | null;
             /** @description Updated internal-only visibility flag. */
             internalOnly?: boolean;
+            /** @description Updated dependency category ID from this project's dependency category list, or null to clear (unknown ID or a category from another project returns 422 `validation_error`; DR8, XD-AC08). */
+            categoryId?: components["schemas"]["Id"] | null;
             /** @description Updated stakeholder ID from this project's stakeholder list, or null to clear (DR4). */
             ownerId?: components["schemas"]["Id"] | null;
             /** @description Updated linked `feature` (Backlog allowed, C39), `featureGroup`, or `release`, or null to unlink (moves dates when `open` or `resolved`; DR1–DR3). */
             linkedItem?: components["schemas"]["DependencyLinkedItemInput"] | null;
+            /** @description Updated calendar date the external dependency was created (after today returns 422 `validation_error` on field `createdOn`; never appears in `dryRun` change previews; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @example {
@@ -20258,6 +21260,7 @@ export interface components {
          *         "calendarDaysDifference": 3,
          *         "text": "Current projects run 3 calendar days past target (15 Dec 2026)"
          *       },
+         *       "createdOn": "2026-09-28",
          *       "allowedActions": [
          *         {
          *           "action": "edit",
@@ -20322,6 +21325,11 @@ export interface components {
             delivered: components["schemas"]["ProgramProgressMetric"] | null;
             currentProjectsRunUntil: components["schemas"]["ProgramCurrentProjectsRunUntil"] | null;
             targetCheck: components["schemas"]["ProgramTargetCheck"] | null;
+            /**
+             * @description Calendar date the program was created (editable; never after today; null when `restrictedToNameAndCode` is true; P19, PP-AC08).
+             * @example 2026-09-28
+             */
+            createdOn: components["schemas"]["CalendarDate"] | null;
             /** @description Actions the caller may take on this program (`edit`, `complete`, `cancel`, `reopen`, `archive`, `restore`, `delete`; `D38`). */
             allowedActions: components["schemas"]["AllowedAction"][];
         };
@@ -20357,6 +21365,7 @@ export interface components {
          *             "calendarDaysDifference": 3,
          *             "text": "Current projects run 3 calendar days past target (15 Dec 2026)"
          *           },
+         *           "createdOn": "2026-09-28",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -20399,7 +21408,8 @@ export interface components {
          *       "code": "DBL01",
          *       "description": "Retail mobile banking app, customer web portal, and core API modernization.",
          *       "currency": "USD",
-         *       "targetDate": "2026-12-15"
+         *       "targetDate": "2026-12-15",
+         *       "createdOn": "2026-09-28"
          *     }
          */
         CreateProgramRequest: {
@@ -20430,6 +21440,8 @@ export interface components {
              * @example 2026-12-15
              */
             targetDate?: components["schemas"]["CalendarDate"] | null;
+            /** @description Optional calendar date the program was created (defaults to today; after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Partial update request for a program (`spec-programs.md` PGR2, PG-AC01).
@@ -20437,7 +21449,8 @@ export interface components {
          *     - Changing `currency` once the program has one or more projects is refused with 409 `currency_locked` (`PG-AC01`, `FR-8`).
          * @example {
          *       "name": "Digital Banking Launch 2026",
-         *       "targetDate": "2026-12-20"
+         *       "targetDate": "2026-12-20",
+         *       "createdOn": "2026-09-28"
          *     }
          */
         UpdateProgramRequest: {
@@ -20461,6 +21474,8 @@ export interface components {
              * @example 2026-12-20
              */
             targetDate?: components["schemas"]["CalendarDate"] | null;
+            /** @description Updated calendar date the program was created (after today returns 422 `validation_error` on field `createdOn`; P19, PP-AC08). */
+            createdOn?: components["schemas"]["CalendarDate"];
         };
         /**
          * @description Full program detail (`spec-programs.md` PGR1, PGR2, PGR5, PGR8, C58, C59, C60, D38).
@@ -20499,6 +21514,7 @@ export interface components {
          *       },
          *       "projectCount": 3,
          *       "openProjectCount": 2,
+         *       "createdOn": "2026-09-28",
          *       "createdAt": "2026-09-28T09:00:00Z",
          *       "updatedAt": "2026-10-23T14:30:00Z",
          *       "allowedActions": [
@@ -20632,6 +21648,11 @@ export interface components {
              * @example 2
              */
             openProjectCount: number | null;
+            /**
+             * @description Calendar date the program was created (editable; never after today; null when `restrictedToNameAndCode` is true; P19, PP-AC08).
+             * @example 2026-09-28
+             */
+            createdOn: components["schemas"]["CalendarDate"] | null;
             /** @example 2026-09-28T09:00:00Z */
             createdAt: components["schemas"]["Moment"] | null;
             /** @example 2026-10-23T14:30:00Z */
@@ -20850,6 +21871,7 @@ export interface components {
          *       "plannedFinish": "2026-12-10",
          *       "expectedFinish": "2026-12-12",
          *       "actualFinish": null,
+         *       "createdOn": "2026-10-01",
          *       "builtPercent": 50,
          *       "deliveredPercent": 25,
          *       "health": {
@@ -20870,6 +21892,8 @@ export interface components {
             plannedFinish: components["schemas"]["CalendarDate"] | null;
             expectedFinish: components["schemas"]["CalendarDate"] | null;
             actualFinish: components["schemas"]["CalendarDate"] | null;
+            /** @description Created on (`spec-principles.md` P19) */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @example 50 */
             builtPercent: number | null;
             /** @example 25 */
@@ -20941,6 +21965,7 @@ export interface components {
          *         "escalationLevel": 1,
          *         "isSpoc": true,
          *         "openDependenciesOwned": 1,
+         *         "createdOn": "2026-10-01",
          *         "allowedActions": [
          *           {
          *             "action": "edit",
@@ -20964,6 +21989,7 @@ export interface components {
          *           "escalationLevel": 1,
          *           "isSpoc": true,
          *           "openDependenciesOwned": 1,
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -21039,6 +22065,7 @@ export interface components {
          *           "plannedFinish": "2026-12-10",
          *           "expectedFinish": "2026-12-12",
          *           "actualFinish": null,
+         *           "createdOn": "2026-10-01",
          *           "builtPercent": 50,
          *           "deliveredPercent": 25,
          *           "health": {
@@ -21097,6 +22124,7 @@ export interface components {
          *           "escalationLevel": 1,
          *           "isSpoc": true,
          *           "openDependenciesOwned": 1,
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -21120,6 +22148,7 @@ export interface components {
          *             "escalationLevel": 1,
          *             "isSpoc": true,
          *             "openDependenciesOwned": 1,
+         *             "createdOn": "2026-10-01",
          *             "allowedActions": [
          *               {
          *                 "action": "edit",
@@ -21481,6 +22510,7 @@ export interface components {
          *           "escalationLevel": 1,
          *           "isSpoc": true,
          *           "openDependenciesOwned": 1,
+         *           "createdOn": "2026-10-01",
          *           "allowedActions": [
          *             {
          *               "action": "edit",
@@ -21943,6 +22973,7 @@ export interface components {
          *         ],
          *         "answer": null,
          *         "autoAnswerAt": null,
+         *         "createdOn": "2026-10-01",
          *         "allowedActions": [
          *           {
          *             "action": "answer",
@@ -22045,6 +23076,7 @@ export interface components {
          *             ],
          *             "answer": null,
          *             "autoAnswerAt": null,
+         *             "createdOn": "2026-10-01",
          *             "allowedActions": [
          *               {
          *                 "action": "answer",
@@ -22143,6 +23175,7 @@ export interface components {
          *                 ],
          *                 "answer": null,
          *                 "autoAnswerAt": null,
+         *                 "createdOn": "2026-10-01",
          *                 "allowedActions": [
          *                   {
          *                     "action": "answer",
@@ -22199,6 +23232,7 @@ export interface components {
          *       },
          *       "targetEnd": "2026-12-15",
          *       "expectedFinish": "2026-12-12",
+         *       "createdOn": "2026-10-01",
          *       "builtPercent": 50,
          *       "deliveredPercent": 25
          *     }
@@ -22214,6 +23248,8 @@ export interface components {
             health: components["schemas"]["ProjectHealthSummary"];
             targetEnd: components["schemas"]["CalendarDate"];
             expectedFinish: components["schemas"]["CalendarDate"] | null;
+            /** @description Created on (`spec-principles.md` P19) */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @example 50 */
             builtPercent: number;
             /** @example 25 */
@@ -22295,6 +23331,7 @@ export interface components {
          *                   ],
          *                   "answer": null,
          *                   "autoAnswerAt": null,
+         *                   "createdOn": "2026-10-01",
          *                   "allowedActions": [
          *                     {
          *                       "action": "answer",
@@ -22335,6 +23372,7 @@ export interface components {
          *           },
          *           "targetEnd": "2026-12-15",
          *           "expectedFinish": "2026-12-12",
+         *           "createdOn": "2026-10-01",
          *           "builtPercent": 50,
          *           "deliveredPercent": 25
          *         }
@@ -22420,6 +23458,7 @@ export interface components {
          *             ],
          *             "answer": null,
          *             "autoAnswerAt": null,
+         *             "createdOn": "2026-10-01",
          *             "allowedActions": [
          *               {
          *                 "action": "answer",
@@ -22594,6 +23633,7 @@ export interface components {
          *       },
          *       "targetEnd": "2026-12-15",
          *       "expectedFinish": "2026-12-12",
+         *       "createdOn": "2026-10-01",
          *       "builtPercent": 50,
          *       "deliveredPercent": 25,
          *       "managers": [
@@ -22617,6 +23657,8 @@ export interface components {
             health: components["schemas"]["ProjectHealthSummary"];
             targetEnd: components["schemas"]["CalendarDate"];
             expectedFinish: components["schemas"]["CalendarDate"] | null;
+            /** @description Created on (`spec-principles.md` P19) */
+            createdOn: components["schemas"]["CalendarDate"];
             /** @example 50 */
             builtPercent: number;
             /** @example 25 */
@@ -22653,6 +23695,7 @@ export interface components {
          *           },
          *           "targetEnd": "2026-12-15",
          *           "expectedFinish": "2026-12-12",
+         *           "createdOn": "2026-10-01",
          *           "builtPercent": 50,
          *           "deliveredPercent": 25,
          *           "managers": [
@@ -22715,6 +23758,7 @@ export interface components {
          *               },
          *               "targetEnd": "2026-12-15",
          *               "expectedFinish": "2026-12-12",
+         *               "createdOn": "2026-10-01",
          *               "builtPercent": 50,
          *               "deliveredPercent": 25,
          *               "managers": [
@@ -22885,6 +23929,7 @@ export interface components {
          *       "details": "Needed before integration testing on staging.",
          *       "link": null,
          *       "internalOnly": false,
+         *       "categoryId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
          *       "ownerId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a830",
          *       "linkedItem": {
          *         "kind": "feature",
@@ -22905,6 +23950,11 @@ export interface components {
              * @example false
              */
             internalOnly: boolean;
+            /**
+             * @description Optional dependency category ID from this project's dependency category list (unknown ID or a category from another project returns 422 `validation_error`; DR8, XD-AC08).
+             * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a960
+             */
+            categoryId?: components["schemas"]["Id"] | null;
             /** @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a830 */
             ownerId?: components["schemas"]["Id"] | null;
             linkedItem?: components["schemas"]["DependencyLinkedItemInput"] | null;
@@ -22984,6 +24034,7 @@ export interface components {
          *             "details": "Needed before integration testing on staging.",
          *             "link": null,
          *             "internalOnly": false,
+         *             "categoryId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
          *             "ownerId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a830",
          *             "linkedItem": {
          *               "kind": "feature",
@@ -23426,6 +24477,32 @@ export interface components {
              */
             members: number;
         };
+        /**
+         * @description Request body for `POST /v1/link-title` (`design-system.md` FR-9.10, `spec-security-hardening.md` AR13).
+         * @example {
+         *       "url": "https://jira.example.com/browse/MB-104"
+         *     }
+         */
+        GetLinkTitleRequest: {
+            /**
+             * @description Web URL to fetch the HTML `<title>` from (1–2048 characters; `http` or `https` only).
+             * @example https://jira.example.com/browse/MB-104
+             */
+            url: string;
+        };
+        /**
+         * @description Result of `POST /v1/link-title`; `title` is `null` whenever the page cannot be read or has no `<title>` (`design-system.md` FR-9.10, `spec-security-hardening.md` AR13).
+         * @example {
+         *       "title": "MB-104 Apple Sign In Epic"
+         *     }
+         */
+        GetLinkTitleResponse: {
+            /**
+             * @description HTML-decoded, whitespace-collapsed page `<title>` truncated to the link title max length, or `null`.
+             * @example MB-104 Apple Sign In Epic
+             */
+            title: string | null;
+        };
     };
     responses: {
         /** @description Bad request — input validation failed or invalid request syntax. */
@@ -23583,7 +24660,7 @@ export interface components {
                 };
             };
         };
-        /** @description Conflict — an active or total item limit has been reached for the workspace, project, or list (FR-10.9, P12, C15; a program's own limits report level `project`). */
+        /** @description Conflict — an active or total item limit has been reached for the user, workspace, project, or list (FR-10.9, FR-10.10, P12, C15; a program's own limits report level `project`). */
         LimitReached: {
             headers: {
                 [name: string]: unknown;
@@ -23610,11 +24687,11 @@ export interface components {
                      */
                     limitKey: string;
                     /**
-                     * @description Scope level at which the limit applies (`workspace`, `project`, or `list`; a program's own limits report level `project`, FR-10.9).
+                     * @description Scope level at which the limit applies (`user`, `workspace`, `project`, or `list`; `user` covers owned workspaces and a program's own limits report level `project`, FR-10.9, FR-10.10).
                      * @example project
                      * @enum {string}
                      */
-                    level: "workspace" | "project" | "list";
+                    level: "user" | "workspace" | "project" | "list";
                     /**
                      * @description Whether the active or total item limit was reached.
                      * @example active
@@ -24077,6 +25154,13 @@ export interface components {
          *     ]
          */
         DependencyStatusFilterQueryParameter: components["schemas"]["DependencyStatus"][];
+        /**
+         * @description Filter external dependencies by project dependency category ID (repeatable; `spec-external-dependencies.md` DR8, XD-AC08).
+         * @example [
+         *       "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960"
+         *     ]
+         */
+        DependencyCategoryIdFilterQueryParameter: components["schemas"]["Id"][];
         /**
          * @description Filter external dependencies by owner stakeholder ID (`spec-external-dependencies.md` section 7, DR4).
          * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a821
@@ -24541,7 +25625,27 @@ export interface operations {
                      *           "show": false
                      *         }
                      *       },
-                     *       "mcpAccess": "on"
+                     *       "mcpAccess": "on",
+                     *       "plan": {
+                     *         "tier": "paid",
+                     *         "paid": {
+                     *           "endsAt": "2027-01-03T10:00:00Z",
+                     *           "seats": 5,
+                     *           "seatsInUse": 4
+                     *         },
+                     *         "mcp": {
+                     *           "endsAt": "2027-01-03T10:00:00Z"
+                     *         },
+                     *         "discounts": [
+                     *           {
+                     *             "target": "plan",
+                     *             "percent": 25,
+                     *             "duration": "months",
+                     *             "months": 6,
+                     *             "useBy": "2027-06-30"
+                     *           }
+                     *         ]
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["CurrentUserResponse"];
@@ -24682,6 +25786,212 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
+    getMyPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current plan details returned successfully. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "tier": "paid",
+                     *       "paid": {
+                     *         "startsAt": "2026-12-04T10:00:00Z",
+                     *         "endsAt": "2027-01-03T10:00:00Z",
+                     *         "seats": 5,
+                     *         "seatsInUse": 4,
+                     *         "source": "code"
+                     *       },
+                     *       "mcp": {
+                     *         "startsAt": "2026-12-04T10:00:00Z",
+                     *         "endsAt": "2027-01-03T10:00:00Z",
+                     *         "source": "code"
+                     *       },
+                     *       "discounts": [
+                     *         {
+                     *           "target": "plan",
+                     *           "percent": 25,
+                     *           "duration": "months",
+                     *           "months": 6,
+                     *           "useBy": "2027-06-30"
+                     *         }
+                     *       ],
+                     *       "past": [
+                     *         {
+                     *           "kind": "paid",
+                     *           "source": "code",
+                     *           "startsAt": "2026-10-01T10:00:00Z",
+                     *           "endsAt": "2026-10-31T10:00:00Z",
+                     *           "seats": 5
+                     *         },
+                     *         {
+                     *           "kind": "mcp",
+                     *           "source": "admin",
+                     *           "startsAt": "2026-09-01T10:00:00Z",
+                     *           "endsAt": "2026-10-01T10:00:00Z",
+                     *           "seats": null
+                     *         }
+                     *       ],
+                     *       "ownedWorkspaces": {
+                     *         "count": 2,
+                     *         "limit": 5,
+                     *         "items": [
+                     *           {
+                     *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a201",
+                     *             "name": "Product Delivery",
+                     *             "tier": "paid",
+                     *             "peopleWithAccount": 3,
+                     *             "overLimits": []
+                     *           },
+                     *           {
+                     *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a202",
+                     *             "name": "Legacy Archive",
+                     *             "tier": "paid",
+                     *             "peopleWithAccount": 2,
+                     *             "overLimits": [
+                     *               {
+                     *                 "limitKey": "workspace.projects",
+                     *                 "kind": "active",
+                     *                 "used": 510,
+                     *                 "limit": 500
+                     *               }
+                     *             ]
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MyPlanResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    useCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Code redeemed; granted benefits and updated current user profile returned. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "admitted": false,
+                     *       "given": {
+                     *         "paid": {
+                     *           "days": 30,
+                     *           "endsAt": "2027-01-03T10:00:00Z",
+                     *           "seats": 5
+                     *         },
+                     *         "mcp": null,
+                     *         "discounts": []
+                     *       },
+                     *       "user": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+                     *         "displayName": "Alex Morgan",
+                     *         "email": "x7k2m9q4pd@privaterelay.appleid.com",
+                     *         "emailIsRelay": true,
+                     *         "signInMethods": [
+                     *           "apple"
+                     *         ],
+                     *         "createdAt": "2026-09-27T10:00:00Z",
+                     *         "access": {
+                     *           "earlyAccess": "admitted",
+                     *           "admittedVia": "code",
+                     *           "lockedDeletion": null,
+                     *           "terms": {
+                     *             "state": "accepted",
+                     *             "currentVersion": "v1",
+                     *             "acceptBy": null
+                     *           },
+                     *           "privacyNotice": {
+                     *             "currentVersion": "v1",
+                     *             "show": false
+                     *           }
+                     *         },
+                     *         "mcpAccess": "off",
+                     *         "plan": {
+                     *           "tier": "paid",
+                     *           "paid": {
+                     *             "endsAt": "2027-01-03T10:00:00Z",
+                     *             "seats": 5,
+                     *             "seatsInUse": 4
+                     *           },
+                     *           "mcp": null,
+                     *           "discounts": []
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UseCodeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Conflict — the code adds nothing new to an already-admitted account (spec-codes FR-7.2). No code use is consumed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "about:blank",
+                     *       "title": "Conflict",
+                     *       "status": 409,
+                     *       "detail": "This code doesn't add anything new to your account.",
+                     *       "code": "code_nothing_new"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
     enterEarlyAccessCode: {
         parameters: {
             query?: never;
@@ -24732,7 +26042,27 @@ export interface operations {
                      *           "show": false
                      *         }
                      *       },
-                     *       "mcpAccess": "on"
+                     *       "mcpAccess": "on",
+                     *       "plan": {
+                     *         "tier": "paid",
+                     *         "paid": {
+                     *           "endsAt": "2027-01-03T10:00:00Z",
+                     *           "seats": 5,
+                     *           "seatsInUse": 4
+                     *         },
+                     *         "mcp": {
+                     *           "endsAt": "2027-01-03T10:00:00Z"
+                     *         },
+                     *         "discounts": [
+                     *           {
+                     *             "target": "plan",
+                     *             "percent": 25,
+                     *             "duration": "months",
+                     *             "months": 6,
+                     *             "useBy": "2027-06-30"
+                     *           }
+                     *         ]
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["CurrentUserResponse"];
@@ -24943,7 +26273,27 @@ export interface operations {
                      *           "show": false
                      *         }
                      *       },
-                     *       "mcpAccess": "on"
+                     *       "mcpAccess": "on",
+                     *       "plan": {
+                     *         "tier": "paid",
+                     *         "paid": {
+                     *           "endsAt": "2027-01-03T10:00:00Z",
+                     *           "seats": 5,
+                     *           "seatsInUse": 4
+                     *         },
+                     *         "mcp": {
+                     *           "endsAt": "2027-01-03T10:00:00Z"
+                     *         },
+                     *         "discounts": [
+                     *           {
+                     *             "target": "plan",
+                     *             "percent": 25,
+                     *             "duration": "months",
+                     *             "months": 6,
+                     *             "useBy": "2027-06-30"
+                     *           }
+                     *         ]
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["CurrentUserResponse"];
@@ -25036,6 +26386,8 @@ export interface operations {
                      *       "colour": "#B7A6EC",
                      *       "baseCurrency": "USD",
                      *       "status": "active",
+                     *       "tier": "pre_billing",
+                     *       "overLimit": false,
                      *       "closedAt": null,
                      *       "closesAt": null,
                      *       "lastActivityAt": "2026-10-02T18:00:00Z",
@@ -25104,6 +26456,8 @@ export interface operations {
                      *       "colour": "#7C9EEB",
                      *       "baseCurrency": "GBP",
                      *       "status": "active",
+                     *       "tier": "pre_billing",
+                     *       "overLimit": true,
                      *       "closedAt": null,
                      *       "closesAt": null,
                      *       "lastActivityAt": "2026-10-02T18:00:00Z",
@@ -25188,6 +26542,8 @@ export interface operations {
                      *       "colour": "#7C9EEB",
                      *       "baseCurrency": "GBP",
                      *       "status": "active",
+                     *       "tier": "pre_billing",
+                     *       "overLimit": false,
                      *       "closedAt": null,
                      *       "closesAt": null,
                      *       "lastActivityAt": "2026-10-02T18:00:00Z",
@@ -29834,6 +31190,16 @@ export interface operations {
                      *               ]
                      *             }
                      *           ],
+                     *           "dependencyCategories": [
+                     *             "API",
+                     *             "Third-party",
+                     *             "Infrastructure",
+                     *             "Security",
+                     *             "Legal",
+                     *             "Design",
+                     *             "Data",
+                     *             "Approval"
+                     *           ],
                      *           "allowedActions": [
                      *             {
                      *               "action": "edit",
@@ -29915,6 +31281,16 @@ export interface operations {
                      *       },
                      *       "featureTracks": [],
                      *       "releaseTracks": [],
+                     *       "dependencyCategories": [
+                     *         "API",
+                     *         "Third-party",
+                     *         "Infrastructure",
+                     *         "Security",
+                     *         "Legal",
+                     *         "Design",
+                     *         "Data",
+                     *         "Approval"
+                     *       ],
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -30018,6 +31394,16 @@ export interface operations {
                      *         }
                      *       ],
                      *       "releaseTracks": [],
+                     *       "dependencyCategories": [
+                     *         "API",
+                     *         "Third-party",
+                     *         "Infrastructure",
+                     *         "Security",
+                     *         "Legal",
+                     *         "Design",
+                     *         "Data",
+                     *         "Approval"
+                     *       ],
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -30137,6 +31523,16 @@ export interface operations {
                      *       },
                      *       "featureTracks": [],
                      *       "releaseTracks": [],
+                     *       "dependencyCategories": [
+                     *         "API",
+                     *         "Third-party",
+                     *         "Infrastructure",
+                     *         "Security",
+                     *         "Legal",
+                     *         "Design",
+                     *         "Data",
+                     *         "Approval"
+                     *       ],
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -30212,6 +31608,7 @@ export interface operations {
                      *       },
                      *       "featureTracks": [],
                      *       "releaseTracks": [],
+                     *       "dependencyCategories": [],
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -30557,6 +31954,16 @@ export interface operations {
                      *         }
                      *       ],
                      *       "releaseTracks": [],
+                     *       "dependencyCategories": [
+                     *         "API",
+                     *         "Third-party",
+                     *         "Infrastructure",
+                     *         "Security",
+                     *         "Legal",
+                     *         "Design",
+                     *         "Data",
+                     *         "Approval"
+                     *       ],
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -30748,6 +32155,12 @@ export interface operations {
                 content: {
                     /**
                      * @example {
+                     *       "tier": "paid",
+                     *       "seats": {
+                     *         "seats": 5,
+                     *         "inUse": 4,
+                     *         "workspaces": 2
+                     *       },
                      *       "apiCallsToday": 142,
                      *       "mcpCallsToday": 38,
                      *       "mcpDailyLimit": 20000,
@@ -30756,33 +32169,46 @@ export interface operations {
                      *           "limitKey": "workspace.programs",
                      *           "level": "workspace",
                      *           "active": 1,
-                     *           "activeLimit": 5,
+                     *           "activeLimit": 250,
                      *           "total": 1,
-                     *           "totalLimit": 10
+                     *           "totalLimit": 1000,
+                     *           "perSeat": {
+                     *             "active": 50,
+                     *             "total": 200
+                     *           }
                      *         },
                      *         {
                      *           "limitKey": "workspace.projects",
                      *           "level": "workspace",
                      *           "active": 4,
-                     *           "activeLimit": 10,
+                     *           "activeLimit": 500,
                      *           "total": 5,
-                     *           "totalLimit": 20
+                     *           "totalLimit": 2500,
+                     *           "perSeat": {
+                     *             "active": 100,
+                     *             "total": 500
+                     *           }
                      *         },
                      *         {
                      *           "limitKey": "workspace.tasks",
                      *           "level": "workspace",
                      *           "active": 84,
-                     *           "activeLimit": 1000,
+                     *           "activeLimit": 50000,
                      *           "total": 230,
-                     *           "totalLimit": 5000
+                     *           "totalLimit": 500000,
+                     *           "perSeat": {
+                     *             "active": 10000,
+                     *             "total": 100000
+                     *           }
                      *         },
                      *         {
                      *           "limitKey": "workspace.peopleWithAccount",
                      *           "level": "workspace",
-                     *           "active": 5,
-                     *           "activeLimit": 10,
+                     *           "active": 4,
+                     *           "activeLimit": 5,
                      *           "total": null,
-                     *           "totalLimit": null
+                     *           "totalLimit": null,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "workspace.peopleWithoutAccount",
@@ -30790,7 +32216,20 @@ export interface operations {
                      *           "active": 3,
                      *           "activeLimit": 20,
                      *           "total": 4,
-                     *           "totalLimit": 40
+                     *           "totalLimit": 40,
+                     *           "perSeat": {
+                     *             "active": 4,
+                     *             "total": 8
+                     *           }
+                     *         },
+                     *         {
+                     *           "limitKey": "workspace.templates",
+                     *           "level": "workspace",
+                     *           "active": 3,
+                     *           "activeLimit": 20,
+                     *           "total": null,
+                     *           "totalLimit": null,
+                     *           "perSeat": null
                      *         }
                      *       ]
                      *     }
@@ -30895,6 +32334,7 @@ export interface operations {
                      *           "plannedFinish": "2026-12-10",
                      *           "expectedFinish": "2026-12-12",
                      *           "workingDaysLeft": 24,
+                     *           "createdOn": "2026-10-01",
                      *           "health": {
                      *             "colour": "green",
                      *             "firstReason": null
@@ -31064,6 +32504,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-01T09:00:00Z",
                      *       "allowedActions": [
@@ -31268,6 +32709,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T14:30:00Z",
                      *       "allowedActions": [
@@ -31468,6 +32910,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:05:00Z",
                      *       "allowedActions": [
@@ -31611,6 +33054,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:06:00Z",
                      *       "allowedActions": [
@@ -31830,6 +33274,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:15:00Z",
                      *       "allowedActions": [
@@ -32036,6 +33481,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:25:00Z",
                      *       "allowedActions": [
@@ -32183,6 +33629,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:30:00Z",
                      *       "allowedActions": [
@@ -32398,6 +33845,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:35:00Z",
                      *       "allowedActions": [
@@ -32529,6 +33977,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:40:00Z",
                      *       "allowedActions": [
@@ -33300,6 +34749,7 @@ export interface operations {
                      *           "escalationLevel": 1,
                      *           "isSpoc": true,
                      *           "openDependenciesOwned": 1,
+                     *           "createdOn": "2026-10-01",
                      *           "allowedActions": [
                      *             {
                      *               "action": "edit",
@@ -33388,6 +34838,7 @@ export interface operations {
                      *       "escalationLevel": 1,
                      *       "isSpoc": true,
                      *       "openDependenciesOwned": 0,
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -33509,6 +34960,7 @@ export interface operations {
                      *       "escalationLevel": 1,
                      *       "isSpoc": true,
                      *       "openDependenciesOwned": 1,
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -33581,6 +35033,7 @@ export interface operations {
                      *       "escalationLevel": 1,
                      *       "isSpoc": true,
                      *       "openDependenciesOwned": 1,
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -33659,6 +35112,7 @@ export interface operations {
                      *       "escalationLevel": 1,
                      *       "isSpoc": true,
                      *       "openDependenciesOwned": 1,
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -34149,6 +35603,7 @@ export interface operations {
                      *             "title": "Review 2026 Sri Lanka Mercantile holiday update",
                      *             "actionKind": "holidayUpdate",
                      *             "dueDate": "2026-10-25",
+                     *             "createdOn": "2026-10-01",
                      *             "relatedItem": null
                      *           }
                      *         ],
@@ -34323,7 +35778,8 @@ export interface operations {
                      *           "active": 12,
                      *           "activeLimit": 200,
                      *           "total": 15,
-                     *           "totalLimit": 500
+                     *           "totalLimit": 500,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.featureGroups",
@@ -34331,7 +35787,8 @@ export interface operations {
                      *           "active": 3,
                      *           "activeLimit": 30,
                      *           "total": 4,
-                     *           "totalLimit": 60
+                     *           "totalLimit": 60,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.sharedTasks",
@@ -34339,7 +35796,8 @@ export interface operations {
                      *           "active": 5,
                      *           "activeLimit": 100,
                      *           "total": 12,
-                     *           "totalLimit": 300
+                     *           "totalLimit": 300,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.releases",
@@ -34347,7 +35805,8 @@ export interface operations {
                      *           "active": 2,
                      *           "activeLimit": 20,
                      *           "total": 3,
-                     *           "totalLimit": 50
+                     *           "totalLimit": 50,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.milestones",
@@ -34355,7 +35814,8 @@ export interface operations {
                      *           "active": 0,
                      *           "activeLimit": 20,
                      *           "total": 0,
-                     *           "totalLimit": 50
+                     *           "totalLimit": 50,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.dependencies",
@@ -34363,7 +35823,8 @@ export interface operations {
                      *           "active": 4,
                      *           "activeLimit": 50,
                      *           "total": 6,
-                     *           "totalLimit": 150
+                     *           "totalLimit": 150,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.stakeholders",
@@ -34371,7 +35832,8 @@ export interface operations {
                      *           "active": 3,
                      *           "activeLimit": 20,
                      *           "total": 3,
-                     *           "totalLimit": 100
+                     *           "totalLimit": 100,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.modules",
@@ -34379,7 +35841,8 @@ export interface operations {
                      *           "active": 5,
                      *           "activeLimit": 25,
                      *           "total": null,
-                     *           "totalLimit": null
+                     *           "totalLimit": null,
+                     *           "perSeat": null
                      *         },
                      *         {
                      *           "limitKey": "project.baselines",
@@ -34387,7 +35850,8 @@ export interface operations {
                      *           "active": 1,
                      *           "activeLimit": 10,
                      *           "total": null,
-                     *           "totalLimit": null
+                     *           "totalLimit": null,
+                     *           "perSeat": null
                      *         }
                      *       ]
                      *     }
@@ -34575,6 +36039,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
             426: components["responses"]["UpdateRequired"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];
@@ -35528,6 +36993,7 @@ export interface operations {
                      *         "trackBreakdown": [],
                      *         "drift": null,
                      *         "warnings": [],
+                     *         "createdOn": "2026-10-01",
                      *         "allowedActions": [
                      *           {
                      *             "action": "edit",
@@ -35577,6 +37043,7 @@ export interface operations {
                      *         "milestones": [],
                      *         "warnings": [],
                      *         "drift": null,
+                     *         "createdOn": "2026-10-01",
                      *         "allowedActions": [],
                      *         "tracksSummary": [],
                      *         "linkedTaskCount": 0,
@@ -37798,6 +39265,7 @@ export interface operations {
                      *       "releaseTracksSummary": [],
                      *       "drift": null,
                      *       "warnings": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [],
                      *       "groups": [],
                      *       "features": [],
@@ -37894,6 +39362,7 @@ export interface operations {
                      *       "releaseTracksSummary": [],
                      *       "drift": null,
                      *       "warnings": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [],
                      *       "groups": [],
                      *       "features": [],
@@ -38042,6 +39511,7 @@ export interface operations {
                      *       "releaseTracksSummary": [],
                      *       "drift": null,
                      *       "warnings": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "restore",
@@ -38184,6 +39654,7 @@ export interface operations {
                      *       "releaseTracksSummary": [],
                      *       "drift": null,
                      *       "warnings": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "releaseStatusPin",
@@ -38658,6 +40129,7 @@ export interface operations {
                      *       },
                      *       "drift": null,
                      *       "warnings": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "reopen",
@@ -38814,6 +40286,7 @@ export interface operations {
                      *       },
                      *       "drift": null,
                      *       "warnings": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "restore",
@@ -40887,6 +42360,58 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
+    listProjectDependencyCategories: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+            };
+            path: {
+                /** @description Workspace ID in UUIDv7 format. */
+                id: components["schemas"]["Id"];
+                /** @description Project ID in UUIDv7 format. */
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered list of project dependency categories returned successfully. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *           "name": "API"
+                     *         },
+                     *         {
+                     *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a961",
+                     *           "name": "Security"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProjectDependencyCategoryListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
     listProjectDependencies: {
         parameters: {
             query?: {
@@ -40907,6 +42432,13 @@ export interface operations {
                  *     ]
                  */
                 status?: components["parameters"]["DependencyStatusFilterQueryParameter"];
+                /**
+                 * @description Filter external dependencies by project dependency category ID (repeatable; `spec-external-dependencies.md` DR8, XD-AC08).
+                 * @example [
+                 *       "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960"
+                 *     ]
+                 */
+                categoryId?: components["parameters"]["DependencyCategoryIdFilterQueryParameter"];
                 /**
                  * @description Filter external dependencies by owner stakeholder ID (`spec-external-dependencies.md` section 7, DR4).
                  * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a821
@@ -40965,6 +42497,10 @@ export interface operations {
                      *             "title": "PG-442 Sandbox Credentials Request"
                      *           },
                      *           "internalOnly": false,
+                     *           "category": {
+                     *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *             "name": "API"
+                     *           },
                      *           "owner": {
                      *             "kind": "stakeholder",
                      *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -40996,6 +42532,58 @@ export interface operations {
                      *               "text": "Holding F-14 Session Refresh back by 3 working days"
                      *             }
                      *           ],
+                     *           "createdOn": "2026-10-01",
+                     *           "allowedActions": [
+                     *             {
+                     *               "action": "edit",
+                     *               "allowed": true,
+                     *               "reasonCode": null,
+                     *               "reason": null
+                     *             },
+                     *             {
+                     *               "action": "resolve",
+                     *               "allowed": true,
+                     *               "reasonCode": null,
+                     *               "reason": null
+                     *             },
+                     *             {
+                     *               "action": "cancel",
+                     *               "allowed": true,
+                     *               "reasonCode": null,
+                     *               "reason": null
+                     *             },
+                     *             {
+                     *               "action": "chase",
+                     *               "allowed": true,
+                     *               "reasonCode": null,
+                     *               "reason": null
+                     *             },
+                     *             {
+                     *               "action": "delete",
+                     *               "allowed": true,
+                     *               "reasonCode": null,
+                     *               "reason": null
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a651",
+                     *           "code": "D-4",
+                     *           "name": "Board sign-off on launch copy",
+                     *           "details": null,
+                     *           "link": null,
+                     *           "internalOnly": false,
+                     *           "category": null,
+                     *           "owner": null,
+                     *           "linkedItem": null,
+                     *           "dueDate": "2026-10-28",
+                     *           "resolvedDate": null,
+                     *           "status": "open",
+                     *           "statusReason": null,
+                     *           "overdueWorkingDays": 0,
+                     *           "lastChasedAt": null,
+                     *           "holdsBack": [],
+                     *           "createdOn": "2026-10-05",
                      *           "allowedActions": [
                      *             {
                      *               "action": "edit",
@@ -41103,6 +42691,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -41134,6 +42726,7 @@ export interface operations {
                      *           "text": "Holding F-14 Session Refresh back by 3 working days"
                      *         }
                      *       ],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -41372,6 +42965,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -41403,6 +43000,7 @@ export interface operations {
                      *           "text": "Holding F-14 Session Refresh back by 3 working days"
                      *         }
                      *       ],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -41519,6 +43117,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -41550,6 +43152,7 @@ export interface operations {
                      *           "text": "Holding F-14 Session Refresh back by 5 working days"
                      *         }
                      *       ],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -41669,6 +43272,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -41688,6 +43295,7 @@ export interface operations {
                      *       "overdueWorkingDays": 0,
                      *       "lastChasedAt": "2026-10-22",
                      *       "holdsBack": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -41795,6 +43403,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -41826,6 +43438,7 @@ export interface operations {
                      *           "text": "Holding F-14 Session Refresh back by 3 working days"
                      *         }
                      *       ],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -41933,6 +43546,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -41952,6 +43569,7 @@ export interface operations {
                      *       "overdueWorkingDays": 0,
                      *       "lastChasedAt": "2026-10-22",
                      *       "holdsBack": [],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "restore",
@@ -42041,6 +43659,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -42072,6 +43694,7 @@ export interface operations {
                      *           "text": "Holding F-14 Session Refresh back by 3 working days"
                      *         }
                      *       ],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -42336,6 +43959,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -42367,6 +43994,7 @@ export interface operations {
                      *           "text": "Holding F-14 Session Refresh back by 3 working days"
                      *         }
                      *       ],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -42485,6 +44113,10 @@ export interface operations {
                      *         "title": "PG-442 Sandbox Credentials Request"
                      *       },
                      *       "internalOnly": false,
+                     *       "category": {
+                     *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a960",
+                     *         "name": "API"
+                     *       },
                      *       "owner": {
                      *         "kind": "stakeholder",
                      *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a821",
@@ -42516,6 +44148,7 @@ export interface operations {
                      *           "text": "Holding F-14 Session Refresh back by 3 working days"
                      *         }
                      *       ],
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -42657,6 +44290,7 @@ export interface operations {
                      *             "calendarDaysDifference": 3,
                      *             "text": "Current projects run 3 calendar days past target (15 Dec 2026)"
                      *           },
+                     *           "createdOn": "2026-09-28",
                      *           "allowedActions": [
                      *             {
                      *               "action": "edit",
@@ -42746,6 +44380,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 0,
                      *       "openProjectCount": 0,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-10-23T09:00:00Z",
                      *       "updatedAt": "2026-10-23T09:00:00Z",
                      *       "allowedActions": [
@@ -42899,6 +44534,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 3,
                      *       "openProjectCount": 2,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-09-28T09:00:00Z",
                      *       "updatedAt": "2026-10-23T14:30:00Z",
                      *       "allowedActions": [
@@ -43006,6 +44642,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 3,
                      *       "openProjectCount": 2,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-09-28T09:00:00Z",
                      *       "updatedAt": "2026-10-23T15:00:00Z",
                      *       "allowedActions": [
@@ -43109,6 +44746,7 @@ export interface operations {
                      *           "plannedFinish": "2026-12-10",
                      *           "expectedFinish": "2026-12-12",
                      *           "actualFinish": null,
+                     *           "createdOn": "2026-10-01",
                      *           "builtPercent": 50,
                      *           "deliveredPercent": 25,
                      *           "health": {
@@ -43167,6 +44805,7 @@ export interface operations {
                      *           "escalationLevel": 1,
                      *           "isSpoc": true,
                      *           "openDependenciesOwned": 1,
+                     *           "createdOn": "2026-10-01",
                      *           "allowedActions": [
                      *             {
                      *               "action": "edit",
@@ -43190,6 +44829,7 @@ export interface operations {
                      *             "escalationLevel": 1,
                      *             "isSpoc": true,
                      *             "openDependenciesOwned": 1,
+                     *             "createdOn": "2026-10-01",
                      *             "allowedActions": [
                      *               {
                      *                 "action": "edit",
@@ -43290,6 +44930,7 @@ export interface operations {
                      *           "plannedFinish": "2026-12-10",
                      *           "expectedFinish": "2026-12-12",
                      *           "workingDaysLeft": 24,
+                     *           "createdOn": "2026-10-01",
                      *           "health": {
                      *             "colour": "amber",
                      *             "firstReason": "Dependency D-3 (Payment gateway sandbox credentials) is 2 working days overdue."
@@ -43381,6 +45022,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 3,
                      *       "openProjectCount": 0,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-09-28T09:00:00Z",
                      *       "updatedAt": "2026-10-23T16:00:00Z",
                      *       "allowedActions": [
@@ -43483,6 +45125,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 3,
                      *       "openProjectCount": 2,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-09-28T09:00:00Z",
                      *       "updatedAt": "2026-10-23T16:10:00Z",
                      *       "allowedActions": [
@@ -43586,6 +45229,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 3,
                      *       "openProjectCount": 2,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-09-28T09:00:00Z",
                      *       "updatedAt": "2026-10-23T16:15:00Z",
                      *       "allowedActions": [
@@ -43678,6 +45322,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 3,
                      *       "openProjectCount": 0,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-09-28T09:00:00Z",
                      *       "updatedAt": "2026-10-23T16:20:00Z",
                      *       "allowedActions": [
@@ -43770,6 +45415,7 @@ export interface operations {
                      *       },
                      *       "projectCount": 3,
                      *       "openProjectCount": 0,
+                     *       "createdOn": "2026-09-28",
                      *       "createdAt": "2026-09-28T09:00:00Z",
                      *       "updatedAt": "2026-10-23T16:25:00Z",
                      *       "allowedActions": [
@@ -43934,6 +45580,7 @@ export interface operations {
                      *       "targetEnd": "2026-12-15",
                      *       "plannedFinish": "2026-12-10",
                      *       "expectedFinish": "2026-12-12",
+                     *       "actualFinish": null,
                      *       "workingDaysLeft": 24,
                      *       "scheduleVersion": 8,
                      *       "createdFromTemplateName": "Software",
@@ -43986,6 +45633,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T16:30:00Z",
                      *       "allowedActions": [
@@ -44067,6 +45715,7 @@ export interface operations {
                      *       "targetEnd": "2026-12-15",
                      *       "plannedFinish": "2026-12-08",
                      *       "expectedFinish": "2026-12-10",
+                     *       "actualFinish": null,
                      *       "workingDaysLeft": 22,
                      *       "scheduleVersion": 9,
                      *       "createdFromTemplateName": "Software",
@@ -44119,6 +45768,7 @@ export interface operations {
                      *         },
                      *         "milestonePaceEnabled": true
                      *       },
+                     *       "createdOn": "2026-10-01",
                      *       "createdAt": "2026-10-01T09:00:00Z",
                      *       "updatedAt": "2026-10-23T16:35:00Z",
                      *       "allowedActions": [
@@ -44198,6 +45848,7 @@ export interface operations {
                      *           "escalationLevel": 1,
                      *           "isSpoc": true,
                      *           "openDependenciesOwned": 1,
+                     *           "createdOn": "2026-10-01",
                      *           "allowedActions": [
                      *             {
                      *               "action": "edit",
@@ -44279,6 +45930,7 @@ export interface operations {
                      *       "escalationLevel": 1,
                      *       "isSpoc": true,
                      *       "openDependenciesOwned": 0,
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -44394,6 +46046,7 @@ export interface operations {
                      *       "escalationLevel": 1,
                      *       "isSpoc": true,
                      *       "openDependenciesOwned": 1,
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -44460,6 +46113,7 @@ export interface operations {
                      *       "escalationLevel": 1,
                      *       "isSpoc": true,
                      *       "openDependenciesOwned": 1,
+                     *       "createdOn": "2026-10-01",
                      *       "allowedActions": [
                      *         {
                      *           "action": "edit",
@@ -45203,6 +46857,7 @@ export interface operations {
                      *                   ],
                      *                   "answer": null,
                      *                   "autoAnswerAt": null,
+                     *                   "createdOn": "2026-10-01",
                      *                   "allowedActions": [
                      *                     {
                      *                       "action": "answer",
@@ -45243,6 +46898,7 @@ export interface operations {
                      *           },
                      *           "targetEnd": "2026-12-15",
                      *           "expectedFinish": "2026-12-12",
+                     *           "createdOn": "2026-10-01",
                      *           "builtPercent": 50,
                      *           "deliveredPercent": 25
                      *         }
@@ -45360,6 +47016,7 @@ export interface operations {
                      *             ],
                      *             "answer": null,
                      *             "autoAnswerAt": null,
+                     *             "createdOn": "2026-10-01",
                      *             "allowedActions": [
                      *               {
                      *                 "action": "answer",
@@ -45691,6 +47348,7 @@ export interface operations {
                      *               },
                      *               "targetEnd": "2026-12-15",
                      *               "expectedFinish": "2026-12-12",
+                     *               "createdOn": "2026-10-01",
                      *               "builtPercent": 50,
                      *               "deliveredPercent": 25,
                      *               "managers": [
@@ -46427,6 +48085,49 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getLinkTitle: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "url": "https://jira.example.com/browse/MB-104"
+                 *     }
+                 */
+                "application/json": components["schemas"]["GetLinkTitleRequest"];
+            };
+        };
+        responses: {
+            /** @description Link title resolved (or `null` when the page could not be read or had no title). */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetLinkTitleResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
             426: components["responses"]["UpdateRequired"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalServerError"];

@@ -3,9 +3,11 @@
   "name": "planmere",
   "display_name": "Planmere",
   "version": "0.1.0",
-  "description": "Local MCP server for Planmere over stdio",
+  "description": "Plan, track and update your Planmere work from Claude.",
+  "long_description": "**Planmere for Claude** lets Claude read and update your Planmere work: projects, features, tasks, releases and the schedule.\n\n**What you need**\n- A Planmere account with MCP turned on (early access, by code).\n- An MCP key from Planmere › Settings › MCP.\n\n**What Claude can do**\n- Answer questions like \"What's due this week?\" or \"Which features are late?\"\n- Create and update features and tasks, and set their status (read-write keys only).\n- Find and use any other Planmere action that MCP allows.\n\n**Try asking**\n- \"What's due this week in Planmere?\"\n- \"Which features are late, and why?\"\n- \"Add a task 'Write release notes' to the 1.2 release, due Friday.\"\n- \"Give me a weekly status for the Website project.\"\n\n**Your key, your control**\n- A key acts as you, in every workspace you belong to.\n- Read-only keys can only read. Read-write keys can also make changes. Actions that delete are marked so Claude asks you first.\n- Claude Desktop keeps your key in your computer's keychain. Revoke it any time in Settings › MCP.\n- Workspace admins can turn MCP off for their workspace.\n\n**Privacy**\nRequests go from your computer straight to Planmere over HTTPS. See https://planmere.com/privacy.\n\nHelp: support@planmere.com\n",
   "author": {
     "name": "Planmere",
+    "email": "support@planmere.com",
     "url": "https://planmere.com"
   },
   "repository": {
@@ -13,9 +15,37 @@
     "url": "https://github.com/thegayankalinga/planmere-mcp.git"
   },
   "homepage": "https://planmere.com",
+  "documentation": "https://github.com/thegayankalinga/planmere-mcp#readme",
+  "support": "https://planmere.com",
   "license": "MIT",
+  "keywords": [
+    "project management",
+    "planning",
+    "tasks",
+    "features",
+    "releases",
+    "roadmap"
+  ],
+  "privacy_policies": [
+    "https://planmere.com/privacy"
+  ],
+  "icon": "icon.png",
+  "icons": [
+    {
+      "src": "assets/icon-128.png",
+      "size": "128x128"
+    },
+    {
+      "src": "icon.png",
+      "size": "512x512"
+    }
+  ],
   "compatibility": {
-    "platforms": ["darwin", "win32", "linux"],
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
     "runtimes": {
       "node": ">=24.0.0"
     }
@@ -25,45 +55,118 @@
     "entry_point": "dist/index.js",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/dist/index.js"],
+      "args": [
+        "${__dirname}/dist/index.js"
+      ],
       "env": {
         "PLANMERE_MCP_KEY": "${user_config.mcp_key}",
-        "PLANMERE_MCP_HOST": "${user_config.mcp_host}",
-        "PLANMERE_CF_ACCESS_CLIENT_ID": "${user_config.cf_access_client_id}",
-        "PLANMERE_CF_ACCESS_CLIENT_SECRET": "${user_config.cf_access_client_secret}"
+        "PLANMERE_MCP_HOST": "https://app.planmere.com"
       }
     }
   },
+  "tools": [
+    {
+      "name": "get_me",
+      "description": "Get current user"
+    },
+    {
+      "name": "list_workspaces",
+      "description": "List user workspaces"
+    },
+    {
+      "name": "list_projects",
+      "description": "List projects in workspace"
+    },
+    {
+      "name": "get_project",
+      "description": "Get project details"
+    },
+    {
+      "name": "list_features",
+      "description": "List project features"
+    },
+    {
+      "name": "create_feature",
+      "description": "Create feature or Backlog idea"
+    },
+    {
+      "name": "get_feature",
+      "description": "Get feature detail"
+    },
+    {
+      "name": "update_feature",
+      "description": "Update feature fields or development length (with preview)"
+    },
+    {
+      "name": "set_feature_status",
+      "description": "Change feature status by hand (pins status)"
+    },
+    {
+      "name": "list_tasks",
+      "description": "List shared tasks in a project"
+    },
+    {
+      "name": "create_task",
+      "description": "Create a shared or private task in a project"
+    },
+    {
+      "name": "get_task",
+      "description": "Get task detail"
+    },
+    {
+      "name": "update_task",
+      "description": "Update a normal task"
+    },
+    {
+      "name": "complete_task",
+      "description": "Mark a normal task Done"
+    },
+    {
+      "name": "reopen_task",
+      "description": "Reopen a Done or Cancelled normal task"
+    },
+    {
+      "name": "list_releases",
+      "description": "List releases in a project"
+    },
+    {
+      "name": "list_milestones",
+      "description": "List milestones in a project"
+    },
+    {
+      "name": "update_feature_track",
+      "description": "Update a feature's pipeline track row"
+    },
+    {
+      "name": "get_schedule",
+      "description": "Get the full project schedule and Gantt bounded view"
+    },
+    {
+      "name": "search",
+      "description": "Search visible projects, programs, and features for Command-K Go to"
+    },
+    {
+      "name": "find_operations",
+      "description": "Search available Planmere operations by words in id, summary, path, or tags."
+    },
+    {
+      "name": "describe_operation",
+      "description": "Fetch full input and response schemas for a Planmere operationId."
+    },
+    {
+      "name": "run_operation",
+      "description": "Run any available Planmere operation by operationId with path, query, and body."
+    }
+  ],
   "tools_generated": true,
+  "prompts_generated": false,
   "user_config": {
     "mcp_key": {
       "type": "string",
       "title": "Planmere MCP key",
-      "description": "Your Planmere MCP key (pmk_...) from Settings > MCP. Kept in your computer's keychain.",
+      "description": "Paste a key from Planmere › Settings › MCP. It starts with pmk_. Claude Desktop keeps it in your computer's keychain.",
       "required": true,
       "sensitive": true
-    },
-    "mcp_host": {
-      "type": "string",
-      "title": "Planmere host",
-      "description": "Planmere HTTPS host URL.",
-      "required": false,
-      "default": "https://app.planmere.com"
-    },
-    "cf_access_client_id": {
-      "type": "string",
-      "title": "Cloudflare Access client ID",
-      "description": "Optional Cloudflare Access service token client ID (dev environments only).",
-      "required": false,
-      "default": ""
-    },
-    "cf_access_client_secret": {
-      "type": "string",
-      "title": "Cloudflare Access client secret",
-      "description": "Optional Cloudflare Access service token client secret (dev environments only).",
-      "required": false,
-      "sensitive": true,
-      "default": ""
     }
   }
 }

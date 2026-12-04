@@ -33,3 +33,15 @@ jobs:
 
       - name: Run check gate
         run: ./scripts/check.sh
+
+      - name: Pack dev MCP bundle
+        if: github.event_name == 'push'
+        run: ./scripts/pack-bundle.sh --variant dev
+
+      - name: Upload dev MCP bundle artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: planmere-dev-mcpb
+          path: planmere-dev.mcpb
+          retention-days: 14

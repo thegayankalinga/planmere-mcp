@@ -73,12 +73,9 @@ describe('M1.3 bundle, release workflow, and README', () => {
     expect(manifest.server.mcp_config.args).toEqual(['${__dirname}/dist/index.js']);
 
     const userConfig = manifest.user_config ?? {};
+    expect(Object.keys(userConfig)).toEqual(['mcp_key']);
     expect(userConfig.mcp_key?.required).toBe(true);
     expect(userConfig.mcp_key?.sensitive).toBe(true);
-    expect(userConfig.mcp_host?.default).toBe('https://app.planmere.com');
-    expect(userConfig.cf_access_client_id?.required).toBe(false);
-    expect(userConfig.cf_access_client_secret?.required).toBe(false);
-    expect(userConfig.cf_access_client_secret?.sensitive).toBe(true);
 
     const resolvedDefault = await getMcpConfigForManifest({
       manifest,
@@ -90,28 +87,7 @@ describe('M1.3 bundle, release workflow, and README', () => {
     expect(resolvedDefault?.args).toEqual(['/opt/planmere/dist/index.js']);
     expect(resolvedDefault?.env).toEqual({
       PLANMERE_MCP_KEY: 'pmk_placeholder_key',
-      PLANMERE_MCP_HOST: 'https://app.planmere.com',
-      PLANMERE_CF_ACCESS_CLIENT_ID: '',
-      PLANMERE_CF_ACCESS_CLIENT_SECRET: ''
-    });
-
-    const resolvedWithCf = await getMcpConfigForManifest({
-      manifest,
-      extensionPath: '/opt/planmere',
-      systemDirs: {},
-      userConfig: {
-        mcp_key: 'pmk_placeholder_key',
-        mcp_host: 'https://dev.planmere.com',
-        cf_access_client_id: 'cf-id',
-        cf_access_client_secret: 'cf-secret'
-      },
-      pathSeparator: '/'
-    });
-    expect(resolvedWithCf?.env).toEqual({
-      PLANMERE_MCP_KEY: 'pmk_placeholder_key',
-      PLANMERE_MCP_HOST: 'https://dev.planmere.com',
-      PLANMERE_CF_ACCESS_CLIENT_ID: 'cf-id',
-      PLANMERE_CF_ACCESS_CLIENT_SECRET: 'cf-secret'
+      PLANMERE_MCP_HOST: 'https://app.planmere.com'
     });
   });
 
@@ -136,7 +112,7 @@ describe('M1.3 bundle, release workflow, and README', () => {
     expect(unpack.status, `${unpack.stdout}\n${unpack.stderr}`).toBe(0);
 
     const topLevel = readdirSync(unpackDir).sort();
-    expect(topLevel).toEqual(['dist', 'manifest.json', 'node_modules', 'package.json']);
+    expect(topLevel).toEqual(['assets', 'dist', 'icon.png', 'manifest.json', 'node_modules', 'package.json']);
 
     const allFiles = collectFiles(unpackDir);
     expect(allFiles).toContain('manifest.json');
@@ -178,18 +154,17 @@ describe('M1.3 bundle, release workflow, and README', () => {
   }, 30_000);
 
   it('FR_3_1_npm_publish_dry_run_includes_only_allowed_files', () => {
-    const dryRun = spawnSync('npm', ['publish', '--dry-run', '--json'], {
+    const dryRun = spawnSync('npm', ['pack', '--dry-run', '--json'], {
       cwd: repoRoot,
       env: cleanEnv(),
       encoding: 'utf8'
     });
     expect(dryRun.status, `${dryRun.stdout}\n${dryRun.stderr}`).toBe(0);
 
-    const parsed = JSON.parse(dryRun.stdout) as {
+    const parsed = JSON.parse(dryRun.stdout) as Array<{
       files?: Array<{ path: string }>;
-      '@planmere/mcp'?: { files?: Array<{ path: string }> };
-    };
-    const entries = parsed.files ?? parsed['@planmere/mcp']?.files ?? [];
+    }>;
+    const entries = parsed[0]?.files ?? [];
     const paths = entries.map((entry) => entry.path);
     expect(paths).toContain('package.json');
     expect(paths).toContain('manifest.json');

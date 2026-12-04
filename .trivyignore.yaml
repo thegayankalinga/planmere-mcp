@@ -1,0 +1,2 @@
+# Security scan Trivy ignores. Tag each entry with:
+# SR-IGN-<n> exp=YYYY-MM-DD ok=YYYY-MM-DD reason=<text> (expired_at must match exp)

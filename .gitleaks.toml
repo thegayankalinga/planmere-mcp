@@ -1,0 +1,21 @@
+# Security scan gitleaks config. Tag any allowlist entry with:
+# SR-IGN-<n> exp=YYYY-MM-DD ok=YYYY-MM-DD reason=<text>
+
+[extend]
+useDefault = true
+
+# SR-IGN-1 exp=2027-03-04 ok=2026-12-04 reason=Test fixtures with synthetic MCP keys
+[[allowlists]]
+description = "Test fixtures with synthetic MCP keys"
+paths = [
+  '(^|/)[^/]+\.test\.ts$',
+  '(^|/)tests/',
+]
+
+# SR-IGN-2 exp=2027-03-04 ok=2026-12-04 reason=Generated OpenAPI contract example tokens
+[[allowlists]]
+description = "Generated OpenAPI contract example tokens"
+paths = [
+  '(^|/)contract/openapi\.yaml$',
+  '(^|/)src/api/schema\.d\.ts$',
+]

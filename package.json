@@ -1,0 +1,44 @@
+{
+  "name": "@planmere/mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server for Planmere over stdio",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "planmere-mcp": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist",
+    "manifest.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thegayankalinga/planmere-mcp.git"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "sync-contract": "./scripts/sync-contract.sh",
+    "check": "./scripts/check.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
+    "eslint": "10.16.0",
+    "eslint-plugin-security": "4.2.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

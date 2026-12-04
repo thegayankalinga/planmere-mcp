@@ -1,0 +1,6 @@
+node_modules/
+dist/
+coverage/
+*.mcpb
+.DS_Store
+!package-lock.json

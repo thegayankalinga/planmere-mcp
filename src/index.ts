@@ -1,25 +1,214 @@
 #!/usr/bin/env node
-// FR-3.2, FR-3.4
-import { createLogger } from './log.js';
-import { SettingsError, readSettings } from './settings.js';
+// FR-3.2, FR-3.4, FR-3.5, FR-4.2, FR-4.4, FR-4.5, FR-4.6, MC-AC17, MC-AC18, MC-AC20
+import { basename, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  type Tool
+} from '@modelcontextprotocol/sdk/types.js';
+import { McpHttpClient } from './http/client.js';
+import { createLogger, type Logger } from './log.js';
+import { OperationListCache, type McpOperationDetail } from './operations/list.js';
+import {
+  SettingsError,
+  getSettingsSecrets,
+  readPackageVersion,
+  readSettings,
+  type Settings
+} from './settings.js';
+import { DESCRIBE_OPERATION_TOOL, handleDescribeOperation } from './tools/describe.js';
+import {
+  buildEverydayTools,
+  everydayToolsSignature,
+  handleEverydayTool
+} from './tools/everyday.js';
+import { FIND_OPERATIONS_TOOL, handleFindOperations } from './tools/find.js';
+import { RUN_OPERATION_TOOL, handleRunOperation } from './tools/run.js';
 
-function main(): void {
+export interface PlanmereServerOptions {
+  readonly settings: Settings;
+  readonly logger?: Logger;
+  readonly client?: McpHttpClient;
+  readonly operationCache?: OperationListCache;
+  readonly version?: string;
+}
+
+export interface PlanmereServerRuntime {
+  readonly server: Server;
+  readonly operationCache: OperationListCache;
+  loadInitialOperations(): Promise<void>;
+}
+
+const GENERIC_TOOLS: readonly Tool[] = [
+  FIND_OPERATIONS_TOOL,
+  DESCRIBE_OPERATION_TOOL,
+  RUN_OPERATION_TOOL
+];
+
+function buildAllTools(operationCache: OperationListCache): {
+  everyday: Tool[];
+  all: Tool[];
+} {
+  const items = operationCache.getCached()?.items ?? [];
+  const everyday = buildEverydayTools(items);
+  return { everyday, all: [...everyday, ...GENERIC_TOOLS] };
+}
+
+interface ServerHandlerContext {
+  readonly server: Server;
+  readonly client: McpHttpClient;
+  readonly operationCache: OperationListCache;
+  readonly detailCache: Map<string, McpOperationDetail>;
+  readonly secrets: readonly string[];
+  readonly onReload: (changed: boolean) => Promise<void>;
+}
+
+function registerToolHandlers(ctx: ServerHandlerContext): void {
+  ctx.server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: buildAllTools(ctx.operationCache).all
+  }));
+
+  ctx.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const { name, arguments: args } = request.params;
+    const deps = {
+      client: ctx.client,
+      operationCache: ctx.operationCache,
+      detailCache: ctx.detailCache,
+      secrets: ctx.secrets
+    };
+
+    switch (name) {
+      case 'find_operations':
+        return handleFindOperations(
+          { operationCache: ctx.operationCache, secrets: ctx.secrets, onReload: ctx.onReload },
+          args
+        );
+      case 'describe_operation':
+        return handleDescribeOperation(deps, args);
+      case 'run_operation':
+        return handleRunOperation(deps, args);
+      default:
+        return handleEverydayTool(deps, name, args);
+    }
+  });
+}
+
+function createReloadHandler(params: {
+  readonly server: Server;
+  readonly operationCache: OperationListCache;
+  readonly detailCache: Map<string, McpOperationDetail>;
+  readonly logger: Logger;
+  readonly getSignature: () => string;
+  readonly setSignature: (sig: string) => void;
+}): (listChanged: boolean) => Promise<void> {
+  return async (listChanged: boolean): Promise<void> => {
+    if (listChanged) {
+      params.detailCache.clear();
+    }
+    const nextSignature = everydayToolsSignature(buildAllTools(params.operationCache).everyday);
+    if (nextSignature === params.getSignature()) {
+      return;
+    }
+    params.setSignature(nextSignature);
+    try {
+      await params.server.sendToolListChanged();
+    } catch (err) {
+      params.logger.warn(`Failed to send tools/list_changed notification: ${String(err)}`);
+    }
+  };
+}
+
+export function createPlanmereServer(options: PlanmereServerOptions): PlanmereServerRuntime {
+  const secrets = getSettingsSecrets(options.settings);
+  const logger = options.logger ?? createLogger({ secrets });
+  const version = options.version ?? readPackageVersion();
+  const client =
+    options.client ?? new McpHttpClient(options.settings, { clientVersion: version, logger });
+  const operationCache = options.operationCache ?? new OperationListCache(client);
+  const detailCache = new Map<string, McpOperationDetail>();
+  const server = new Server(
+    { name: 'planmere-mcp', version },
+    { capabilities: { tools: { listChanged: true } } }
+  );
+
+  let lastToolsSignature = everydayToolsSignature([]);
+  const onReload = createReloadHandler({
+    server,
+    operationCache,
+    detailCache,
+    logger,
+    getSignature: () => lastToolsSignature,
+    setSignature: (sig) => {
+      lastToolsSignature = sig;
+    }
+  });
+
+  registerToolHandlers({ server, client, operationCache, detailCache, secrets, onReload });
+
+  return {
+    server,
+    operationCache,
+    async loadInitialOperations(): Promise<void> {
+      const result = await operationCache.load();
+      if (result.ok) {
+        lastToolsSignature = everydayToolsSignature(buildAllTools(operationCache).everyday);
+      } else {
+        logger.warn(`Initial operation list load failed: ${result.error}`);
+      }
+    }
+  };
+}
+
+function isMainModule(): boolean {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  return pathToFileURL(resolve(entry)).href === import.meta.url || basename(entry) === 'planmere-mcp';
+}
+
+async function main(): Promise<void> {
   const rawSecrets = [
     process.env.PLANMERE_MCP_KEY?.trim() ?? '',
     process.env.PLANMERE_CF_ACCESS_CLIENT_SECRET?.trim() ?? ''
   ];
-  const logger = createLogger({ secrets: rawSecrets });
+  const bootstrapLogger = createLogger({ secrets: rawSecrets });
 
+  let settings: Settings;
   try {
-    readSettings(process.env);
+    settings = readSettings(process.env, {
+      allowLocalhostHttp: process.env.VITEST === 'true'
+    });
   } catch (err) {
     if (err instanceof SettingsError) {
-      process.stderr.write(`${logger.redact(err.message)}\n`);
+      process.stderr.write(`${bootstrapLogger.redact(err.message)}\n`);
     } else {
-      logger.error('Failed to start Planmere MCP server', err);
+      bootstrapLogger.error('Failed to start Planmere MCP server', err);
     }
     process.exitCode = 1;
+    return;
   }
+
+  const logger = createLogger({ secrets: getSettingsSecrets(settings) });
+  const runtime = createPlanmereServer({ settings, logger });
+  await runtime.loadInitialOperations();
+
+  const transport = new StdioServerTransport();
+  await runtime.server.connect(transport);
 }
 
-main();
+if (isMainModule()) {
+  main().catch((err: unknown) => {
+    const fallbackLogger = createLogger({
+      secrets: [
+        process.env.PLANMERE_MCP_KEY?.trim() ?? '',
+        process.env.PLANMERE_CF_ACCESS_CLIENT_SECRET?.trim() ?? ''
+      ]
+    });
+    fallbackLogger.error('Fatal error in Planmere MCP server', err);
+    process.exitCode = 1;
+  });
+}

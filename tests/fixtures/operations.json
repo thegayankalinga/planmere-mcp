@@ -1,0 +1,136 @@
+{
+  "contractVersion": "0.39.0",
+  "items": [
+    {
+      "operationId": "getCurrentUser",
+      "method": "GET",
+      "path": "/v1/me",
+      "summary": "Get current user",
+      "tags": ["me"],
+      "access": "read",
+      "destructive": false,
+      "tool": "get_me",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "operationId": "listProjectBaselines",
+      "method": "GET",
+      "path": "/v1/workspaces/{id}/projects/{projectId}/baselines",
+      "summary": "List project baselines",
+      "tags": ["Baselines"],
+      "access": "read",
+      "destructive": false,
+      "tool": null,
+      "inputSchema": null
+    },
+    {
+      "operationId": "deleteWorkspaceGrant",
+      "method": "DELETE",
+      "path": "/v1/workspaces/{id}/grants/{grantId}",
+      "summary": "Remove access grant",
+      "tags": ["Access"],
+      "access": "write",
+      "destructive": true,
+      "tool": "delete_workspace_grant",
+      "inputSchema": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "type": "object",
+            "required": ["id", "grantId"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "grantId": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "operationId": "updateFeature",
+      "method": "PUT",
+      "path": "/v1/workspaces/{id}/projects/{projectId}/features/{featureId}",
+      "summary": "Update feature",
+      "tags": ["Features"],
+      "access": "write",
+      "destructive": false,
+      "tool": "update_feature",
+      "inputSchema": {
+        "type": "object",
+        "required": ["path", "body"],
+        "properties": {
+          "path": {
+            "type": "object",
+            "required": ["id", "projectId", "featureId"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "projectId": { "type": "string", "minLength": 1 },
+              "featureId": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          },
+          "body": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "operationId": "createFeature",
+      "method": "POST",
+      "path": "/v1/workspaces/{id}/projects/{projectId}/features",
+      "summary": "Create feature or Backlog idea",
+      "tags": ["Features"],
+      "access": "write",
+      "destructive": false,
+      "tool": "create_feature",
+      "inputSchema": {
+        "type": "object",
+        "required": ["path", "body"],
+        "properties": {
+          "path": {
+            "type": "object",
+            "required": ["id", "projectId"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "projectId": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "dryRun": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          },
+          "body": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "name": { "type": "string", "minLength": 1 },
+              "backlog": { "type": "boolean" },
+              "length": { "type": "integer", "minimum": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // FR-3.2, FR-3.4, FR-3.5, FR-4.2, FR-4.4, FR-4.5, FR-4.6, MC-AC17, MC-AC18, MC-AC20
+import { realpathSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -162,12 +163,24 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
   };
 }
 
+function resolveEntryPath(entry: string): string {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    return realpathSync(entry);
+  } catch {
+    return resolve(entry);
+  }
+}
+
 function isMainModule(): boolean {
   const entry = process.argv[1];
   if (!entry) {
     return false;
   }
-  return pathToFileURL(resolve(entry)).href === import.meta.url || basename(entry) === 'planmere-mcp';
+  return (
+    pathToFileURL(resolveEntryPath(entry)).href === import.meta.url ||
+    basename(entry) === 'planmere-mcp'
+  );
 }
 
 async function main(): Promise<void> {

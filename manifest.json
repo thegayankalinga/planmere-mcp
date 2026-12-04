@@ -1,0 +1,69 @@
+{
+  "manifest_version": "0.3",
+  "name": "planmere",
+  "display_name": "Planmere",
+  "version": "0.1.0",
+  "description": "Local MCP server for Planmere over stdio",
+  "author": {
+    "name": "Planmere",
+    "url": "https://planmere.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thegayankalinga/planmere-mcp.git"
+  },
+  "homepage": "https://planmere.com",
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=24.0.0"
+    }
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/index.js"],
+      "env": {
+        "PLANMERE_MCP_KEY": "${user_config.mcp_key}",
+        "PLANMERE_MCP_HOST": "${user_config.mcp_host}",
+        "PLANMERE_CF_ACCESS_CLIENT_ID": "${user_config.cf_access_client_id}",
+        "PLANMERE_CF_ACCESS_CLIENT_SECRET": "${user_config.cf_access_client_secret}"
+      }
+    }
+  },
+  "tools_generated": true,
+  "user_config": {
+    "mcp_key": {
+      "type": "string",
+      "title": "Planmere MCP key",
+      "description": "Your Planmere MCP key (pmk_...) from Settings > MCP. Kept in your computer's keychain.",
+      "required": true,
+      "sensitive": true
+    },
+    "mcp_host": {
+      "type": "string",
+      "title": "Planmere host",
+      "description": "Planmere HTTPS host URL.",
+      "required": false,
+      "default": "https://app.planmere.com"
+    },
+    "cf_access_client_id": {
+      "type": "string",
+      "title": "Cloudflare Access client ID",
+      "description": "Optional Cloudflare Access service token client ID (dev environments only).",
+      "required": false,
+      "default": ""
+    },
+    "cf_access_client_secret": {
+      "type": "string",
+      "title": "Cloudflare Access client secret",
+      "description": "Optional Cloudflare Access service token client secret (dev environments only).",
+      "required": false,
+      "sensitive": true,
+      "default": ""
+    }
+  }
+}

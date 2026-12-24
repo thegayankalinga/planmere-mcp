@@ -2,7 +2,9 @@
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import { formatGeneralShort } from '../format/general-short.js';
+import { formatItemShort } from '../format/item-short.js';
 import { formatListShort } from '../format/list-short.js';
+import { formatPreviewShort } from '../format/preview-short.js';
 import type { HttpMethod, HttpRequestOptions, McpHttpClient } from '../http/client.js';
 import { McpHttpError } from '../http/errors.js';
 import { redact } from '../log.js';
@@ -175,18 +177,31 @@ export function createToolError(
   };
 }
 
+export interface ToolSuccessContext {
+  readonly method?: HttpMethod | undefined;
+  readonly body?: unknown;
+}
+
 export function createToolSuccess(
   data: unknown,
   status?: number,
   secrets: readonly string[] = [],
   detail: DetailLevel = 'short',
-  operationId?: string
+  operationId?: string,
+  context?: ToolSuccessContext
 ): CallToolResult {
   const payload = data === undefined ? { status: status ?? 204 } : data;
   const text =
     detail === 'full'
       ? JSON.stringify(payload)
-      : (formatListShort(payload, operationId) ?? formatGeneralShort(payload));
+      : (formatPreviewShort(payload) ??
+        formatListShort(payload, operationId) ??
+        formatItemShort(payload, {
+          method: context?.method,
+          body: context?.body,
+          operationId
+        }) ??
+        formatGeneralShort(payload));
   return {
     content: [{ type: 'text', text: redact(text, secrets) }]
   };
@@ -231,7 +246,8 @@ export async function callOperation(
       response.status,
       secrets,
       extracted.detail,
-      operation.operationId
+      operation.operationId,
+      { method: operation.method, body: inputRecord.body }
     );
   } catch (err) {
     if (err instanceof McpHttpError) {

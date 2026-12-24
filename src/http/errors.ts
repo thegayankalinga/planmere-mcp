@@ -100,7 +100,23 @@ export function formatProblemText(
     base = `${base} - try again in ${retryAfterSeconds} s`;
   }
 
-  return redact(base, secrets);
+  const lines = [base];
+  if (problem?.errors && problem.errors.length > 0) {
+    for (const fieldError of problem.errors) {
+      lines.push(`${fieldError.field}: ${fieldError.message} (${fieldError.code})`);
+    }
+  }
+  if (status === 409 && problem?.code === 'preview_stale') {
+    lines.push(
+      'The schedule changed since the preview. Run the preview again with dryRun: true, then retry with the new basedOnVersion.'
+    );
+  } else if (status === 409 && problem?.code === 'spec_changed') {
+    lines.push(
+      'Someone saved this spec in between. Read it again with get_feature_spec, then retry with the new version.'
+    );
+  }
+
+  return redact(lines.join('\n'), secrets);
 }
 
 export function createHttpError(params: {

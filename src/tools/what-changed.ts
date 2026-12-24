@@ -1,5 +1,6 @@
 // FR-4.6, FR-10.10, MC-AC32
 import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import { formatActivityShort, MAX_ACTIVITY_LINES } from '../format/what-changed-short.js';
 import { McpHttpError } from '../http/errors.js';
 import { redact } from '../log.js';
 import { IdResolverCache } from '../resolve/cache.js';
@@ -15,7 +16,6 @@ import {
 } from './call.js';
 import { resolveToolInputSchema, type EverydayToolDeps } from './everyday.js';
 
-const MAX_ACTIVITY_LINES = 50;
 const DAY_MS = 86_400_000;
 const ALLOWED_ARGS = new Set(['workspace', 'project', 'since', 'item', 'cursor', 'detail']);
 const isNonNegativeNumberText = (value: string): boolean => {
@@ -65,17 +65,6 @@ const errMsg = (err: unknown): string => (err instanceof Error ? err.message : S
 
 const asNonEmpty = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
-
-function sanitizeCell(raw: string): string {
-  return raw.replace(/\s*(?:\||\r?\n|\r)\s*/g, ' ').trim();
-}
-
-function asCell(value: unknown): string {
-  if (value === undefined || value === null || value === '') return '';
-  if (typeof value === 'string') return sanitizeCell(value);
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return '';
-}
 
 function parseSinceToIso(rawSince: unknown): { ok: true; iso: string } | { ok: false; error: string } {
   if (rawSince === undefined) {
@@ -158,79 +147,6 @@ function parseArgs(rawArgs: unknown): { ok: true; value: ParsedWhatChangedArgs }
   if (!sinceRes.ok) return sinceRes;
 
   return { ok: true, value: { workspace, project, fromIso: sinceRes.iso, item, cursor, detail: detailRes.detail } };
-}
-
-function formatWho(entry: Record<string, unknown>): string {
-  const actor = getOwn(entry, 'actor');
-  const actorName = isPlainObject(actor) ? asCell(getOwn(actor, 'displayName')) : '';
-  const via = getOwn(entry, 'via');
-  const isMcp = isPlainObject(via) && getOwn(via, 'kind') === 'mcp';
-  const keyName = isMcp ? asCell(getOwn(via, 'keyName')) : '';
-  if (isMcp && keyName) {
-    return actorName ? `${actorName} (via MCP: ${keyName})` : `via MCP: ${keyName}`;
-  }
-  if (actorName) return actorName;
-  return asCell(getOwn(entry, 'cause')) || '-';
-}
-
-function formatEntryWhat(entry: Record<string, unknown>): string {
-  const changes = getOwn(entry, 'changes');
-  if (Array.isArray(changes) && changes.length > 0) {
-    const parts: string[] = [];
-    for (const raw of changes) {
-      if (!isPlainObject(raw)) continue;
-      const field = asCell(getOwn(raw, 'field')) || '-';
-      const oldVal = asCell(getOwn(raw, 'oldValue')) || '-';
-      const newVal = asCell(getOwn(raw, 'newValue')) || '-';
-      parts.push(`${field} | ${oldVal} -> ${newVal}`);
-    }
-    if (parts.length > 0) return parts.join('; ');
-  }
-  const causeText = asCell(getOwn(entry, 'causeText'));
-  const entryKind = asCell(getOwn(entry, 'entryKind')) || 'change';
-  const person = getOwn(entry, 'person');
-  const personName = isPlainObject(person) ? asCell(getOwn(person, 'name')) : '';
-  if (personName) return `${entryKind} | ${personName}`;
-  return causeText ? `${entryKind} | ${causeText}` : entryKind;
-}
-
-function formatActivityShort(data: unknown): string {
-  if (!isPlainObject(data) || !Array.isArray(getOwn(data, 'items'))) {
-    return JSON.stringify(data);
-  }
-  const rawItems = (getOwn(data, 'items') as unknown[]).filter(isPlainObject);
-  const nextCursor = asNonEmpty(getOwn(data, 'nextCursor'));
-  if (rawItems.length === 0) return '0 changes';
-
-  const sorted = [...rawItems].sort((a, b) => {
-    const ta = Date.parse(asCell(getOwn(a, 'occurredAt')));
-    const tb = Date.parse(asCell(getOwn(b, 'occurredAt')));
-    if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
-    if (Number.isNaN(ta)) return 1;
-    if (Number.isNaN(tb)) return -1;
-    return tb - ta;
-  });
-
-  const shown = sorted.slice(0, MAX_ACTIVITY_LINES);
-  const remaining = sorted.length - shown.length;
-  const lines = shown.map((entry) => {
-    const time = asCell(getOwn(entry, 'occurredAt')) || '-';
-    const who = formatWho(entry);
-    const item = getOwn(entry, 'item');
-    const code = isPlainObject(item)
-      ? asCell(getOwn(item, 'code')) || asCell(getOwn(item, 'name')) || '-'
-      : '-';
-    return `${time} | ${who} | ${code} | ${formatEntryWhat(entry)}`;
-  });
-
-  if (remaining > 0 && nextCursor) {
-    lines.push(`${remaining} more in this page, plus more pages. Call what_changed with cursor "${nextCursor}" to continue, or narrow with since/item.`);
-  } else if (remaining > 0) {
-    lines.push(`${remaining} more. Narrow with since or item, or use detail: "full".`);
-  } else if (nextCursor) {
-    lines.push(`More entries available. Call what_changed with cursor "${nextCursor}" to continue.`);
-  }
-  return lines.join('\n');
 }
 
 export async function handleWhatChanged(deps: EverydayToolDeps, args: unknown): Promise<CallToolResult> {

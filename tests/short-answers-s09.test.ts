@@ -173,12 +173,14 @@ describe('S09 finish and what_changed tools (MC-AC30, FR-10.9, FR-10.10)', () =>
     const res = await handleWhatChanged(deps, { project: 'PPH01', since: 3, item: 'f19' });
     expect(res.isError).toBeUndefined();
     const lines = getToolText(res).split('\n');
-    expect(lines).toHaveLength(51);
-    expect(lines[0]).toContain('2026-02-12T17:');
-    expect(lines[0]).toContain(' | ');
+    expect(lines[0]).toBe('2026-02-12 (UTC)');
+    expect(lines[1]).toMatch(/^17:\d{2}\|/);
+    expect(lines.some((l) => l === '2026-02-11')).toBe(true);
+    expect(lines.some((l) => l === '2026-02-10')).toBe(true);
+    expect(lines.filter((l) => /^\d{2}:\d{2}\|/.test(l))).toHaveLength(50);
     expect(lines.some((l) => l.includes('via MCP: Dev laptop'))).toBe(true);
-    expect(lines[50]).toContain('10 more');
-    expect(lines[50]).toContain('cursor-page-2-token');
+    expect(lines[lines.length - 1]).toContain('10 more');
+    expect(lines[lines.length - 1]).toContain('cursor-page-2-token');
     expect(requests.filter((r) => r.path.endsWith('/activity'))).toHaveLength(1);
   });
 

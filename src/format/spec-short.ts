@@ -10,13 +10,15 @@ export const SPEC_CUT_LIMIT = 4_000;
 export const SPEC_TOOL_SCHEMA_EXTRAS = {
   part: { type: 'string', enum: [...SPEC_PART_VALUES] },
   section: { type: 'string' },
-  number: { type: 'integer' }
+  number: { type: 'integer' },
+  find: { type: 'string' }
 } as const;
 
 export interface SpecQuery {
   readonly part?: SpecPart | undefined;
   readonly section?: string | undefined;
   readonly number?: number | undefined;
+  readonly find?: string | undefined;
 }
 
 export type SpecQueryExtractResult =
@@ -45,8 +47,17 @@ export function extractSpecQuery(rawInput: unknown): SpecQueryExtractResult {
   const rawPart = getOwn(rawInput, 'part');
   const rawSection = getOwn(rawInput, 'section');
   const rawNumber = getOwn(rawInput, 'number');
-  if (rawPart === undefined && rawSection === undefined && rawNumber === undefined) {
+  const rawFind = getOwn(rawInput, 'find');
+  if (rawPart === undefined && rawSection === undefined && rawNumber === undefined && rawFind === undefined) {
     return { ok: true, query: {}, input: rawInput };
+  }
+
+  let find: string | undefined;
+  if (rawFind !== undefined) {
+    if (typeof rawFind !== 'string' || rawFind.trim().length < 3) {
+      return { ok: false, error: 'Invalid input: find: must be a string with at least 3 characters' };
+    }
+    find = rawFind.trim();
   }
 
   let part: SpecPart | undefined;
@@ -73,6 +84,12 @@ export function extractSpecQuery(rawInput: unknown): SpecQueryExtractResult {
     num = rawNumber;
   }
 
+  if (find !== undefined && (section !== undefined || num !== undefined)) {
+    return { ok: false, error: 'Invalid input: find cannot be used with section or number.' };
+  }
+  if (find !== undefined && part === 'references') {
+    return { ok: false, error: 'Invalid input: find is only supported for goal, criteria, and requirements.' };
+  }
   if (section !== undefined && part === undefined) {
     return { ok: false, error: 'Invalid input: section requires part ("criteria" or "requirements")' };
   }
@@ -85,9 +102,9 @@ export function extractSpecQuery(rawInput: unknown): SpecQueryExtractResult {
 
   const rest: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(rawInput)) {
-    if (key !== 'part' && key !== 'section' && key !== 'number') rest[key] = entry;
+    if (key !== 'part' && key !== 'section' && key !== 'number' && key !== 'find') rest[key] = entry;
   }
-  return { ok: true, query: { part, section, number: num }, input: rest };
+  return { ok: true, query: { part, section, number: num, find }, input: rest };
 }
 
 function formatReferencesLines(rawRefs: unknown[]): string[] {

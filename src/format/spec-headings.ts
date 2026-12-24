@@ -11,7 +11,7 @@ export interface SpecHeading {
   readonly totalWithSameTitle: number;
 }
 
-function countLeadingSpaces(line: string): number {
+export function countLeadingSpaces(line: string): number {
   let i = 0;
   while (i < line.length && line.charAt(i) === ' ') i += 1;
   return i;
@@ -23,7 +23,7 @@ function trimTrailingNewlines(value: string): string {
   return value.slice(0, end);
 }
 
-function parseFenceOpen(line: string): { char: '`' | '~'; len: number } | null {
+export function parseFenceOpen(line: string): { char: '`' | '~'; len: number } | null {
   const lead = countLeadingSpaces(line);
   if (lead > 3) return null;
   const ch = line.charAt(lead);
@@ -37,7 +37,7 @@ function parseFenceOpen(line: string): { char: '`' | '~'; len: number } | null {
   return { char: ch, len };
 }
 
-function isFenceClose(line: string, fenceChar: '`' | '~', fenceLen: number): boolean {
+export function isFenceClose(line: string, fenceChar: '`' | '~', fenceLen: number): boolean {
   const lead = countLeadingSpaces(line);
   if (lead > 3) return false;
   let end = lead;

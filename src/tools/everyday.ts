@@ -18,6 +18,7 @@ import { CHANGE_SPEC_PART_TOOL } from './change-spec-part.js';
 import { cleanDescription, compactEverydayInputSchema } from './compact-schema.js';
 import { fetchOperationDetail } from './describe.js';
 import { FINISH_TOOL } from './finish.js';
+import { handleFindInSpec } from './spec-find.js';
 import { WHAT_CHANGED_TOOL } from './what-changed.js';
 
 const RESERVED_GENERIC_TOOLS = new Set(['find_operations', 'describe_operation', 'run_operation']);
@@ -137,6 +138,9 @@ export async function handleEverydayTool(
     const specExtract = extractSpecQuery(args);
     if (!specExtract.ok) {
       return createToolError(specExtract.error, deps.secrets);
+    }
+    if (specExtract.query.find !== undefined) {
+      return handleFindInSpec(deps, operation, resolved.schema, specExtract.query, specExtract.input);
     }
     callArgs = specExtract.input;
     specQuery = specExtract.query;

@@ -149,7 +149,7 @@ describe('M2.2 ready-made prompts', () => {
         name: 'weekly_status',
         title: 'Weekly status for a project',
         description: 'Weekly status for a project',
-        arguments: [{ name: 'project', description: 'Project name', required: true }]
+        arguments: [{ name: 'project', description: 'Project code or name', required: true }]
       },
       {
         name: 'what_changed_since_yesterday',

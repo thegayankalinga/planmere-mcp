@@ -35,11 +35,11 @@ export const PROMPT_CATALOG: readonly PromptCatalogEntry[] = [
     arguments: [
       {
         name: 'project',
-        description: 'Project name',
+        description: 'Project code or name',
         required: true
       }
     ],
-    text: 'Write a short weekly status for the Planmere project "${arguments.project}". Only read: do not create, change or delete anything. If no project or more than one project matches that name, ask me which one first. Cover: what was done in the last 7 days, what is due in the next 7 days, what is late or at risk and why, and the next release and milestone with their dates. Use short bullet points, under 200 words.'
+    text: 'Write a short weekly status for the Planmere project "${arguments.project}". Only read: do not create, change or delete anything. If no project or more than one project matches that code or name, ask me which one first. Cover: what was done in the last 7 days, what is due in the next 7 days, what is late or at risk and why, and the next release and milestone with their dates. Use short bullet points, under 200 words.'
   },
   {
     name: 'what_changed_since_yesterday',

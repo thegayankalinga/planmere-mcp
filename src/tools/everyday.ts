@@ -7,23 +7,16 @@ import type {
   OperationListCache
 } from '../operations/list.js';
 import type { IdResolverCache } from '../resolve/cache.js';
-import { getOperationPathMeta } from '../resolve/resolver.js';
 import {
   callOperation,
   createToolError,
   isPlainObject,
-  withDetailProperty,
   type JsonSchemaObject
 } from './call.js';
+import { cleanDescription, compactEverydayInputSchema } from './compact-schema.js';
 import { fetchOperationDetail } from './describe.js';
 
 const RESERVED_GENERIC_TOOLS = new Set(['find_operations', 'describe_operation', 'run_operation']);
-
-const EMPTY_OBJECT_SCHEMA: Tool['inputSchema'] = {
-  type: 'object',
-  properties: {},
-  additionalProperties: false
-};
 
 export interface EverydayToolDeps {
   readonly client: McpHttpClient;
@@ -44,35 +37,6 @@ export function buildOperationAnnotations(
   };
 }
 
-function toToolInputSchema(
-  schema: McpOperationSummary['inputSchema'],
-  pathTemplate: string
-): Tool['inputSchema'] {
-  const base =
-    isPlainObject(schema) && schema.type === 'object'
-      ? (schema as Tool['inputSchema'])
-      : EMPTY_OBJECT_SCHEMA;
-  const withDetail = withDetailProperty(base);
-  const meta = getOperationPathMeta(pathTemplate);
-  if (!meta.hasWorkspaceId && !meta.hasProjectId && !meta.itemParam) {
-    return withDetail;
-  }
-  const existingProps = (
-    isPlainObject(withDetail.properties) ? withDetail.properties : {}
-  ) as Record<string, object>;
-  const extras: Record<string, object> = {};
-  if (meta.hasWorkspaceId) {
-    extras.workspace = { type: 'string', description: 'Workspace name or ID.' };
-  }
-  if (meta.hasProjectId) {
-    extras.project = { type: 'string', description: 'Project code or ID.' };
-  }
-  if (meta.itemParam) {
-    extras.item = { type: 'string', description: 'Item code or ID.' };
-  }
-  return { ...withDetail, properties: { ...existingProps, ...extras } };
-}
-
 export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[] {
   const tools: Tool[] = [];
   for (const item of items) {
@@ -85,8 +49,8 @@ export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[
     }
     tools.push({
       name: item.tool,
-      description: item.summary,
-      inputSchema: toToolInputSchema(item.inputSchema, item.path),
+      description: cleanDescription(item.summary),
+      inputSchema: compactEverydayInputSchema(item.inputSchema, item.path),
       annotations: buildOperationAnnotations(item)
     });
   }

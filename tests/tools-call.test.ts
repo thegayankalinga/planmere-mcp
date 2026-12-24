@@ -79,7 +79,7 @@ describe('tool mapping, annotations, validation, and call path', () => {
     const createTool = tools.find((tool) => tool.name === 'create_feature');
     expect(createTool?.description).toBe('Create feature or Backlog idea');
     expect(createTool?.inputSchema.type).toBe('object');
-    expect(createTool?.inputSchema.required).toEqual(['path', 'body']);
+    expect(createTool?.inputSchema.required).toEqual(['body']);
   });
 
   it('MC_AC18_annotations_set_readOnly_destructive_idempotent_and_openWorld_false', () => {

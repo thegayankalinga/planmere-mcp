@@ -98,6 +98,14 @@
       "description": "Update feature fields or development length (with preview)"
     },
     {
+      "name": "get_feature_spec",
+      "description": "Get feature spec"
+    },
+    {
+      "name": "update_feature_spec",
+      "description": "Update feature spec"
+    },
+    {
       "name": "set_feature_status",
       "description": "Change feature status by hand (pins status)"
     },
@@ -143,19 +151,19 @@
     },
     {
       "name": "search",
-      "description": "Search visible projects, programs, and features for Command-K Go to"
+      "description": "Search visible workspace items for Command-K Go to"
     },
     {
       "name": "find_operations",
-      "description": "Search available Planmere operations by words in id, summary, path, or tags."
+      "description": "Search Planmere operations by words."
     },
     {
       "name": "describe_operation",
-      "description": "Fetch full input and response schemas for a Planmere operationId."
+      "description": "Get full schema for an operation."
     },
     {
       "name": "run_operation",
-      "description": "Run any available Planmere operation by operationId with path, query, and body."
+      "description": "Run a Planmere operation by ID."
     }
   ],
   "tools_generated": true,
@@ -171,7 +179,7 @@
       "arguments": [
         "project"
       ],
-      "text": "Write a short weekly status for the Planmere project \"${arguments.project}\". Only read: do not create, change or delete anything. If no project or more than one project matches that name, ask me which one first. Cover: what was done in the last 7 days, what is due in the next 7 days, what is late or at risk and why, and the next release and milestone with their dates. Use short bullet points, under 200 words."
+      "text": "Write a short weekly status for the Planmere project \"${arguments.project}\". Only read: do not create, change or delete anything. If no project or more than one project matches that code or name, ask me which one first. Cover: what was done in the last 7 days, what is due in the next 7 days, what is late or at risk and why, and the next release and milestone with their dates. Use short bullet points, under 200 words."
     },
     {
       "name": "what_changed_since_yesterday",

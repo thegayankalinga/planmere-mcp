@@ -267,8 +267,7 @@ describe('S02 one text answer, detail, and short-form table', () => {
   it('MC_AC27_S02_hints_preserved_and_detail_exposed_on_everyday_and_run_operation_tools', () => {
     const expectedDetail = {
       type: 'string',
-      enum: ['short', 'full'],
-      description: 'Answer size: short (default) or full.'
+      enum: ['short', 'full']
     };
     const tools = buildEverydayTools(operationsFixture.items);
     for (const tool of tools) {

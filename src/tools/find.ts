@@ -28,10 +28,18 @@ const FIND_OPERATIONS_SCHEMA: Tool['inputSchema'] = {
   additionalProperties: false
 };
 
+const FIND_OPERATIONS_TOOL_SCHEMA: Tool['inputSchema'] = {
+  type: 'object',
+  properties: {
+    words: { type: 'string' },
+    limit: { type: 'integer' }
+  }
+};
+
 export const FIND_OPERATIONS_TOOL: Tool = {
   name: 'find_operations',
-  description: 'Search available Planmere operations by words in id, summary, path, or tags.',
-  inputSchema: FIND_OPERATIONS_SCHEMA,
+  description: 'Search Planmere operations by words.',
+  inputSchema: FIND_OPERATIONS_TOOL_SCHEMA,
   annotations: {
     readOnlyHint: true,
     destructiveHint: false,

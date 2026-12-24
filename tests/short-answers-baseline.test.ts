@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { createToolSuccess } from '../src/tools/call.js';
+import { DESCRIBE_OPERATION_TOOL } from '../src/tools/describe.js';
+import { buildEverydayTools } from '../src/tools/everyday.js';
+import { FIND_OPERATIONS_TOOL } from '../src/tools/find.js';
+import { RUN_OPERATION_TOOL } from '../src/tools/run.js';
 import { SIZE_BUDGETS } from './fixtures/short-answers/budgets.js';
 import {
   activityFixture,
@@ -28,7 +32,12 @@ interface OpenApiDoc {
   paths?: Record<string, Record<string, Record<string, unknown>>>;
 }
 
-function measureEverydayToolSchemasFromContract(): { count: number; compactChars: number; prettyChars: number } {
+function measureEverydayToolSchemasFromContract(): {
+  count: number;
+  compactChars: number;
+  prettyChars: number;
+  compactedTotalChars: number;
+} {
   const raw = readFileSync(join(repoRoot, 'contract', 'openapi.yaml'), 'utf8');
   const doc = yaml.load(raw) as OpenApiDoc;
   const components = (doc as { components?: { schemas?: Record<string, unknown>; parameters?: Record<string, unknown>; requestBodies?: Record<string, unknown> } }).components ?? {};
@@ -65,9 +74,20 @@ function measureEverydayToolSchemasFromContract(): { count: number; compactChars
   };
 
   const tools: Record<string, unknown>[] = [];
-  for (const item of Object.values(doc.paths ?? {})) {
+  const summaries: Array<{
+    operationId: string;
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    path: string;
+    summary: string;
+    tags: string[];
+    access: 'read' | 'write';
+    destructive: boolean;
+    tool: string;
+    inputSchema: Record<string, unknown>;
+  }> = [];
+  for (const [pathKey, item] of Object.entries(doc.paths ?? {})) {
     const sharedParams = Array.isArray(item.parameters) ? item.parameters : [];
-    for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+    for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
       const op = item[method];
       if (!op || typeof op['x-mcp-tool'] !== 'string') {
         continue;
@@ -113,10 +133,11 @@ function measureEverydayToolSchemasFromContract(): { count: number; compactChars
           if (rb.required === true) req.push('body');
         }
       }
+      const inputSchema = { type: 'object', properties: props, ...(req.length > 0 ? { required: req } : {}), additionalProperties: false };
       tools.push({
         name: op['x-mcp-tool'],
         description: typeof op.summary === 'string' ? op.summary : '',
-        inputSchema: { type: 'object', properties: props, ...(req.length > 0 ? { required: req } : {}), additionalProperties: false },
+        inputSchema,
         annotations: {
           readOnlyHint: method === 'get',
           destructiveHint: op['x-mcp'] === 'destructive',
@@ -124,13 +145,31 @@ function measureEverydayToolSchemasFromContract(): { count: number; compactChars
           openWorldHint: false
         }
       });
+      summaries.push({
+        operationId: String(op.operationId),
+        method: method.toUpperCase() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+        path: pathKey,
+        summary: typeof op.summary === 'string' ? op.summary : '',
+        tags: Array.isArray(op.tags) ? op.tags.map(String) : [],
+        access: method === 'get' ? 'read' : 'write',
+        destructive: op['x-mcp'] === 'destructive',
+        tool: op['x-mcp-tool'],
+        inputSchema
+      });
     }
   }
 
+  const allCompacted = [
+    ...buildEverydayTools(summaries),
+    FIND_OPERATIONS_TOOL,
+    DESCRIBE_OPERATION_TOOL,
+    RUN_OPERATION_TOOL
+  ];
   return {
     count: tools.length,
     compactChars: JSON.stringify(tools).length,
-    prettyChars: JSON.stringify(tools, null, 2).length
+    prettyChars: JSON.stringify(tools, null, 2).length,
+    compactedTotalChars: JSON.stringify(allCompacted).length
   };
 }
 
@@ -220,9 +259,8 @@ describe('S01 short-answers fixtures, budgets, and baseline sizes', () => {
     expect(answerChars(result)).toBeLessThanOrEqual(SIZE_BUDGETS.finish);
   });
 
-  // Switched on in S06.
-  it.skip('MC_AC32_budget_all_everyday_tools_at_most_20000_chars', () => {
+  it('MC_AC32_budget_all_everyday_tools_at_most_20000_chars', () => {
     const stats = measureEverydayToolSchemasFromContract();
-    expect(stats.compactChars).toBeLessThanOrEqual(SIZE_BUDGETS.everydayTools);
+    expect(stats.compactedTotalChars).toBeLessThanOrEqual(SIZE_BUDGETS.everydayTools);
   });
 });

@@ -25,10 +25,18 @@ const DESCRIBE_OPERATION_SCHEMA: Tool['inputSchema'] = {
   additionalProperties: false
 };
 
+const DESCRIBE_OPERATION_TOOL_SCHEMA: Tool['inputSchema'] = {
+  type: 'object',
+  required: ['operationId'],
+  properties: {
+    operationId: { type: 'string' }
+  }
+};
+
 export const DESCRIBE_OPERATION_TOOL: Tool = {
   name: 'describe_operation',
-  description: 'Fetch full input and response schemas for a Planmere operationId.',
-  inputSchema: DESCRIBE_OPERATION_SCHEMA,
+  description: 'Get full schema for an operation.',
+  inputSchema: DESCRIBE_OPERATION_TOOL_SCHEMA,
   annotations: {
     readOnlyHint: true,
     destructiveHint: false,

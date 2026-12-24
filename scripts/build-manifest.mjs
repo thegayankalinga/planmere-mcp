@@ -38,7 +38,15 @@ function parseArgs(argv) {
   return { variant, distDir: resolve(distDir), outFile: resolve(outFile) };
 }
 
-function readContractTools(contractPath) {
+async function readCleanDescription(distDir) {
+  const mod = await import(pathToFileURL(join(distDir, 'tools', 'compact-schema.js')).href);
+  if (typeof mod.cleanDescription !== 'function') {
+    throw new Error('Missing cleanDescription export in tools/compact-schema.js');
+  }
+  return mod.cleanDescription;
+}
+
+function readContractTools(contractPath, cleanDescription) {
   const doc = yaml.load(readFileSync(contractPath, 'utf8'));
   if (!doc || typeof doc !== 'object' || !doc.paths || typeof doc.paths !== 'object') {
     throw new Error(`Invalid OpenAPI document at ${contractPath}`);
@@ -51,7 +59,7 @@ function readContractTools(contractPath) {
       if (!HTTP_METHODS.has(methodKey.toLowerCase()) || !op || typeof op !== 'object') continue;
       const toolName = op['x-mcp-tool'];
       if (typeof toolName !== 'string' || toolName.trim() === '') continue;
-      const summary = typeof op.summary === 'string' ? op.summary.trim() : '';
+      const summary = typeof op.summary === 'string' ? cleanDescription(op.summary) : '';
       if (!summary) {
         throw new Error(`Missing summary for x-mcp-tool "${toolName}" at ${methodKey} ${pathKey}`);
       }
@@ -144,7 +152,8 @@ function buildEnv(variant) {
 async function main() {
   const { variant, distDir, outFile } = parseArgs(process.argv.slice(2));
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
-  const contractTools = readContractTools(join(repoRoot, 'contract', 'openapi.yaml'));
+  const cleanDescription = await readCleanDescription(distDir);
+  const contractTools = readContractTools(join(repoRoot, 'contract', 'openapi.yaml'), cleanDescription);
   const genericTools = await readGenericTools(distDir);
   const prompts = await readManifestPrompts(distDir);
 

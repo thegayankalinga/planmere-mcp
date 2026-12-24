@@ -44,10 +44,23 @@ const RUN_OPERATION_SCHEMA: Tool['inputSchema'] = {
   additionalProperties: false
 };
 
+const RUN_OPERATION_TOOL_SCHEMA: Tool['inputSchema'] = {
+  type: 'object',
+  required: ['operationId'],
+  properties: {
+    operationId: { type: 'string' },
+    path: { type: 'object' },
+    query: { type: 'object' },
+    body: {},
+    workspace: { type: 'string' },
+    detail: { type: 'string', enum: ['short', 'full'] }
+  }
+};
+
 export const RUN_OPERATION_TOOL: Tool = {
   name: 'run_operation',
-  description: 'Run any available Planmere operation by operationId with path, query, and body.',
-  inputSchema: RUN_OPERATION_SCHEMA,
+  description: 'Run a Planmere operation by ID.',
+  inputSchema: RUN_OPERATION_TOOL_SCHEMA,
   annotations: {
     readOnlyHint: false,
     destructiveHint: true,

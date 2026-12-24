@@ -14,6 +14,7 @@ import {
   isPlainObject,
   type JsonSchemaObject
 } from './call.js';
+import { CHANGE_SPEC_PART_TOOL } from './change-spec-part.js';
 import { cleanDescription, compactEverydayInputSchema } from './compact-schema.js';
 import { fetchOperationDetail } from './describe.js';
 
@@ -55,6 +56,12 @@ export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[
       annotations: buildOperationAnnotations(item)
     });
   }
+  if (
+    items.some((item) => item.operationId === 'getFeatureSpec') &&
+    items.some((item) => item.operationId === 'updateFeatureSpec')
+  ) {
+    tools.push(CHANGE_SPEC_PART_TOOL);
+  }
   return tools;
 }
 
@@ -76,7 +83,7 @@ export function findEverydayOperation(
   return items.find((item) => item.tool === toolName);
 }
 
-async function resolveToolInputSchema(
+export async function resolveToolInputSchema(
   deps: EverydayToolDeps,
   operation: McpOperationSummary
 ): Promise<{ readonly ok: true; readonly schema: JsonSchemaObject } | { readonly ok: false; readonly error: string }> {

@@ -69,6 +69,13 @@ function readContractTools(contractPath, cleanDescription) {
   return tools;
 }
 
+async function readExtraTools(distDir) {
+  const mod = await import(pathToFileURL(join(distDir, 'tools', 'change-spec-part.js')).href);
+  return [
+    { name: mod.CHANGE_SPEC_PART_TOOL.name, description: mod.CHANGE_SPEC_PART_TOOL.description }
+  ];
+}
+
 async function readGenericTools(distDir) {
   const [findMod, describeMod, runMod] = await Promise.all([
     import(pathToFileURL(join(distDir, 'tools', 'find.js')).href),
@@ -154,6 +161,7 @@ async function main() {
   const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
   const cleanDescription = await readCleanDescription(distDir);
   const contractTools = readContractTools(join(repoRoot, 'contract', 'openapi.yaml'), cleanDescription);
+  const extraTools = await readExtraTools(distDir);
   const genericTools = await readGenericTools(distDir);
   const prompts = await readManifestPrompts(distDir);
 
@@ -206,7 +214,7 @@ async function main() {
         env: buildEnv(variant)
       }
     },
-    tools: [...contractTools, ...genericTools],
+    tools: [...contractTools, ...extraTools, ...genericTools],
     tools_generated: true,
     prompts,
     prompts_generated: false,

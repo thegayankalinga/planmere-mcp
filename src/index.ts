@@ -22,6 +22,7 @@ import {
   readSettings,
   type Settings
 } from './settings.js';
+import { handleChangeSpecPart } from './tools/change-spec-part.js';
 import { DESCRIBE_OPERATION_TOOL, handleDescribeOperation } from './tools/describe.js';
 import {
   buildEverydayTools,
@@ -95,6 +96,8 @@ function registerToolHandlers(ctx: ServerHandlerContext): void {
         return handleDescribeOperation(deps, args);
       case 'run_operation':
         return handleRunOperation(deps, args);
+      case 'change_spec_part':
+        return handleChangeSpecPart(deps, args);
       default:
         return handleEverydayTool(deps, name, args);
     }

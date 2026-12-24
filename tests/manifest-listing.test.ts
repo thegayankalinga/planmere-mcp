@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getMcpConfigForManifest, type McpbManifestAny } from '@anthropic-ai/mcpb';
 import { afterEach, describe, expect, it } from 'vitest';
+import { CHANGE_SPEC_PART_TOOL } from '../src/tools/change-spec-part.js';
 import { DESCRIBE_OPERATION_TOOL } from '../src/tools/describe.js';
 import { FIND_OPERATIONS_TOOL } from '../src/tools/find.js';
 import { RUN_OPERATION_TOOL } from '../src/tools/run.js';
@@ -167,6 +168,7 @@ describe('M2.1 manifest listing and dev variant', () => {
 
     const expectedTools: ManifestTool[] = [
       ...contractTools,
+      { name: CHANGE_SPEC_PART_TOOL.name, description: CHANGE_SPEC_PART_TOOL.description },
       { name: FIND_OPERATIONS_TOOL.name, description: FIND_OPERATIONS_TOOL.description },
       { name: DESCRIBE_OPERATION_TOOL.name, description: DESCRIBE_OPERATION_TOOL.description },
       { name: RUN_OPERATION_TOOL.name, description: RUN_OPERATION_TOOL.description }

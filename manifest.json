@@ -154,6 +154,10 @@
       "description": "Search visible workspace items for Command-K Go to"
     },
     {
+      "name": "change_spec_part",
+      "description": "Replace exact text in one spec part."
+    },
+    {
       "name": "find_operations",
       "description": "Search Planmere operations by words."
     },

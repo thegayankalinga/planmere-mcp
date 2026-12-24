@@ -13,6 +13,7 @@ import {
 import { McpHttpClient } from './http/client.js';
 import { createLogger, type Logger } from './log.js';
 import { OperationListCache, type McpOperationDetail } from './operations/list.js';
+import { IdResolverCache } from './resolve/cache.js';
 import { registerPromptHandlers } from './prompts/handlers.js';
 import {
   SettingsError,
@@ -64,6 +65,7 @@ interface ServerHandlerContext {
   readonly client: McpHttpClient;
   readonly operationCache: OperationListCache;
   readonly detailCache: Map<string, McpOperationDetail>;
+  readonly idCache: IdResolverCache;
   readonly secrets: readonly string[];
   readonly onReload: (changed: boolean) => Promise<void>;
 }
@@ -79,6 +81,7 @@ function registerToolHandlers(ctx: ServerHandlerContext): void {
       client: ctx.client,
       operationCache: ctx.operationCache,
       detailCache: ctx.detailCache,
+      idCache: ctx.idCache,
       secrets: ctx.secrets
     };
 
@@ -131,6 +134,7 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
     options.client ?? new McpHttpClient(options.settings, { clientVersion: version, logger });
   const operationCache = options.operationCache ?? new OperationListCache(client);
   const detailCache = new Map<string, McpOperationDetail>();
+  const idCache = new IdResolverCache();
   const server = new Server(
     { name: 'planmere-mcp', version },
     { capabilities: { tools: { listChanged: true }, prompts: {} } }
@@ -146,7 +150,7 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
     setSignature: (sig) => { lastToolsSignature = sig; }
   });
 
-  registerToolHandlers({ server, client, operationCache, detailCache, secrets, onReload });
+  registerToolHandlers({ server, client, operationCache, detailCache, idCache, secrets, onReload });
   registerPromptHandlers(server);
 
   return {

@@ -8,6 +8,8 @@ import { formatPreviewShort } from '../format/preview-short.js';
 import type { HttpMethod, HttpRequestOptions, McpHttpClient } from '../http/client.js';
 import { McpHttpError } from '../http/errors.js';
 import { redact } from '../log.js';
+import { IdResolverCache } from '../resolve/cache.js';
+import { evictResolvedCacheEntries, resolveOperationInput } from '../resolve/resolver.js';
 
 export type JsonSchemaObject = Readonly<Record<string, unknown>>;
 export type DetailLevel = 'short' | 'full';
@@ -207,53 +209,79 @@ export function createToolSuccess(
   };
 }
 
+export interface CallOperationOptions {
+  readonly idCache?: IdResolverCache;
+  readonly allowShortcuts?: boolean;
+}
+
+const fallbackIdCaches = new WeakMap<McpHttpClient, IdResolverCache>();
+
+function getIdCache(client: McpHttpClient, explicit?: IdResolverCache): IdResolverCache {
+  if (explicit) return explicit;
+  const existing = fallbackIdCaches.get(client);
+  if (existing) return existing;
+  const created = new IdResolverCache();
+  fallbackIdCaches.set(client, created);
+  return created;
+}
+
+function appendSkippedNote(result: CallToolResult, skipped: readonly string[], secrets: readonly string[]): CallToolResult {
+  const first = result.content[0];
+  if (skipped.length === 0 || !first || first.type !== 'text') return result;
+  return { ...result, content: [{ type: 'text', text: redact(`${first.text}\nNote: skipped workspace(s) with MCP disabled: ${skipped.join(', ')}.`, secrets) }] };
+}
+
 export async function callOperation(
   client: McpHttpClient,
   operation: OperationCallTarget,
   rawInput: unknown,
-  secrets: readonly string[] = []
+  secrets: readonly string[] = [],
+  options: CallOperationOptions = {}
 ): Promise<CallToolResult> {
   const extracted = extractDetail(rawInput === undefined ? {} : rawInput);
-  if (!extracted.ok) {
-    return createToolError(extracted.error, secrets);
-  }
-  const input = extracted.input;
-  const validationError = validateSchema(operation.inputSchema, input);
-  if (validationError !== undefined) {
-    return createToolError(validationError, secrets);
-  }
+  if (!extracted.ok) return createToolError(extracted.error, secrets);
+  const idCache = getIdCache(client, options.idCache);
 
-  const inputRecord = isPlainObject(input) ? input : {};
-  const pathParams = isPlainObject(inputRecord.path) ? inputRecord.path : undefined;
-  const queryParams = isPlainObject(inputRecord.query) ? inputRecord.query : undefined;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const resolved = await resolveOperationInput({
+      client, cache: idCache, operationId: operation.operationId, method: operation.method,
+      pathTemplate: operation.path, inputSchema: operation.inputSchema,
+      rawInput: extracted.input, allowShortcuts: options.allowShortcuts === true, forceRefresh: attempt > 0
+    });
+    if (!resolved.ok) return createToolError(resolved.error, secrets);
 
-  const filled = fillPathTemplate(operation.path, pathParams);
-  if (!filled.ok) {
-    return createToolError(filled.error, secrets);
-  }
+    const validationError = validateSchema(operation.inputSchema, resolved.input);
+    if (validationError !== undefined) return createToolError(validationError, secrets);
 
-  const requestOptions: HttpRequestOptions = {
-    method: operation.method,
-    path: filled.path,
-    ...(queryParams !== undefined ? { query: queryParams } : {}),
-    ...(inputRecord.body !== undefined ? { body: inputRecord.body } : {})
-  };
+    const inputRecord = isPlainObject(resolved.input) ? resolved.input : {};
+    const pathParams = isPlainObject(inputRecord.path) ? inputRecord.path : undefined;
+    const queryParams = isPlainObject(inputRecord.query) ? inputRecord.query : undefined;
+    const filled = fillPathTemplate(operation.path, pathParams);
+    if (!filled.ok) return createToolError(filled.error, secrets);
 
-  try {
-    const response = await client.request<unknown>(requestOptions);
-    return createToolSuccess(
-      response.data,
-      response.status,
-      secrets,
-      extracted.detail,
-      operation.operationId,
-      { method: operation.method, body: inputRecord.body }
-    );
-  } catch (err) {
-    if (err instanceof McpHttpError) {
-      return createToolError(err.message, secrets);
+    const requestOptions: HttpRequestOptions = {
+      method: operation.method,
+      path: filled.path,
+      ...(queryParams !== undefined ? { query: queryParams } : {}),
+      ...(inputRecord.body !== undefined ? { body: inputRecord.body } : {})
+    };
+
+    try {
+      const response = await client.request<unknown>(requestOptions);
+      const result = createToolSuccess(response.data, response.status, secrets, extracted.detail, operation.operationId, { method: operation.method, body: inputRecord.body });
+      return appendSkippedNote(result, resolved.skippedWorkspaces, secrets);
+    } catch (err) {
+      if (attempt === 0 && err instanceof McpHttpError && err.status === 404 && resolved.usedCachedId) {
+        evictResolvedCacheEntries(idCache, client.cacheScope, resolved);
+        continue;
+      }
+      const base = err instanceof McpHttpError ? err.message : err instanceof Error ? err.message : String(err);
+      const unclear = !(err instanceof McpHttpError) || err.status === undefined || err.status >= 500;
+      const message = unclear && resolved.createId
+        ? `${base}\nUnclear result: the item may or may not have been created. Retry with body.id "${resolved.createId}" so nothing is created twice.`
+        : base;
+      return createToolError(message, secrets);
     }
-    const detail = err instanceof Error ? err.message : String(err);
-    return createToolError(detail, secrets);
   }
+  return createToolError('Unexpected retry exit', secrets);
 }

@@ -1,4 +1,5 @@
 // FR-2.1, FR-2.4, FR-3.3, FR-3.4, MC-AC20
+import { createHash } from 'node:crypto';
 import { redact, type Logger } from '../log.js';
 import { getSettingsSecrets, readPackageVersion, type Settings } from '../settings.js';
 import {
@@ -101,6 +102,7 @@ async function parseSuccessBody<T>(response: Response): Promise<T> {
 }
 
 export class McpHttpClient {
+  readonly cacheScope: string;
   private readonly settings: Settings;
   private readonly secrets: readonly string[];
   private readonly clientVersion: string;
@@ -111,6 +113,7 @@ export class McpHttpClient {
 
   constructor(settings: Settings, options: HttpClientOptions = {}) {
     this.settings = settings;
+    this.cacheScope = createHash('sha256').update(settings.mcpKey).digest('hex');
     this.secrets = getSettingsSecrets(settings);
     this.clientVersion = options.clientVersion ?? readPackageVersion();
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;

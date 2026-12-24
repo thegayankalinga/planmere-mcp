@@ -3,6 +3,7 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
 import type { McpHttpClient } from '../http/client.js';
 import { McpHttpError } from '../http/errors.js';
 import type { McpOperationDetail, OperationListCache } from '../operations/list.js';
+import type { IdResolverCache } from '../resolve/cache.js';
 import {
   DETAIL_PROPERTY_SCHEMA,
   callOperation,
@@ -34,6 +35,10 @@ const RUN_OPERATION_SCHEMA: Tool['inputSchema'] = {
     body: {
       description: 'JSON request body payload.'
     },
+    workspace: {
+      type: 'string',
+      description: 'Workspace name or ID when a project code exists in several workspaces.'
+    },
     detail: DETAIL_PROPERTY_SCHEMA
   },
   additionalProperties: false
@@ -55,6 +60,7 @@ export interface RunOperationDeps {
   readonly client: McpHttpClient;
   readonly operationCache: OperationListCache;
   readonly detailCache: Map<string, McpOperationDetail>;
+  readonly idCache?: IdResolverCache;
   readonly secrets: readonly string[];
 }
 
@@ -68,6 +74,9 @@ function buildOperationInput(args: Record<string, unknown>): Record<string, unkn
   }
   if (args.body !== undefined) {
     input.body = args.body;
+  }
+  if (args.workspace !== undefined) {
+    input.workspace = args.workspace;
   }
   if (args.detail !== undefined) {
     input.detail = args.detail;
@@ -130,6 +139,7 @@ export async function handleRunOperation(
     deps.client,
     { operationId: summary.operationId, method: summary.method, path: summary.path, inputSchema: resolved.schema },
     buildOperationInput(record),
-    deps.secrets
+    deps.secrets,
+    { allowShortcuts: false, ...(deps.idCache ? { idCache: deps.idCache } : {}) }
   );
 }

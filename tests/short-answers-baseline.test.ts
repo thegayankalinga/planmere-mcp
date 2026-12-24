@@ -209,8 +209,7 @@ describe('S01 short-answers fixtures, budgets, and baseline sizes', () => {
     expect(toolStats.prettyChars).toBeGreaterThan(toolStats.compactChars);
   });
 
-  // Switched on in S03.
-  it.skip('MC_AC27_budget_18_backlog_ideas_at_most_2000_chars', () => {
+  it('MC_AC27_budget_18_backlog_ideas_at_most_2000_chars', () => {
     const result = createToolSuccess(backlogIdeasFixture, 200);
     expect(answerChars(result)).toBeLessThanOrEqual(SIZE_BUDGETS.backlogIdeas18);
   });

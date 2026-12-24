@@ -1,5 +1,6 @@
 // FR-10.11, MC-AC32
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { SPEC_TOOL_SCHEMA_EXTRAS } from '../format/spec-short.js';
 import { getOperationPathMeta } from '../resolve/resolver.js';
 import { isPlainObject } from './call.js';
 
@@ -191,7 +192,8 @@ export function compactSchemaNode(node: unknown, keyName?: string): unknown {
 
 export function compactEverydayInputSchema(
   schema: unknown,
-  pathTemplate: string
+  pathTemplate: string,
+  toolName?: string
 ): Tool['inputSchema'] {
   const compacted = compactSchemaNode(schema);
   const base: Record<string, unknown> =
@@ -240,6 +242,9 @@ export function compactEverydayInputSchema(
     }
   }
 
+  if (toolName === 'get_feature_spec') {
+    Object.assign(existingProps, SPEC_TOOL_SCHEMA_EXTRAS);
+  }
   existingProps.detail = COMPACT_DETAIL_SCHEMA;
 
   const result: Record<string, unknown> = {

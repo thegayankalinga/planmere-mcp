@@ -5,6 +5,7 @@ import { formatGeneralShort } from '../format/general-short.js';
 import { formatItemShort } from '../format/item-short.js';
 import { formatListShort } from '../format/list-short.js';
 import { formatPreviewShort } from '../format/preview-short.js';
+import { formatSpecShort, type SpecQuery } from '../format/spec-short.js';
 import type { HttpMethod, HttpRequestOptions, McpHttpClient } from '../http/client.js';
 import { McpHttpError } from '../http/errors.js';
 import { redact } from '../log.js';
@@ -182,6 +183,7 @@ export function createToolError(
 export interface ToolSuccessContext {
   readonly method?: HttpMethod | undefined;
   readonly body?: unknown;
+  readonly specQuery?: SpecQuery | undefined;
 }
 
 export function createToolSuccess(
@@ -193,6 +195,14 @@ export function createToolSuccess(
   context?: ToolSuccessContext
 ): CallToolResult {
   const payload = data === undefined ? { status: status ?? 204 } : data;
+  if (operationId === 'getFeatureSpec' || context?.specQuery !== undefined) {
+    const specResult = formatSpecShort(payload, context?.specQuery, detail);
+    if (specResult !== undefined) {
+      return specResult.ok
+        ? { content: [{ type: 'text', text: redact(specResult.text, secrets) }] }
+        : createToolError(specResult.error, secrets);
+    }
+  }
   const text =
     detail === 'full'
       ? JSON.stringify(payload)
@@ -212,6 +222,7 @@ export function createToolSuccess(
 export interface CallOperationOptions {
   readonly idCache?: IdResolverCache;
   readonly allowShortcuts?: boolean;
+  readonly specQuery?: SpecQuery;
 }
 
 const fallbackIdCaches = new WeakMap<McpHttpClient, IdResolverCache>();
@@ -268,7 +279,7 @@ export async function callOperation(
 
     try {
       const response = await client.request<unknown>(requestOptions);
-      const result = createToolSuccess(response.data, response.status, secrets, extracted.detail, operation.operationId, { method: operation.method, body: inputRecord.body });
+      const result = createToolSuccess(response.data, response.status, secrets, extracted.detail, operation.operationId, { method: operation.method, body: inputRecord.body, specQuery: options.specQuery });
       return appendSkippedNote(result, resolved.skippedWorkspaces, secrets);
     } catch (err) {
       if (attempt === 0 && err instanceof McpHttpError && err.status === 404 && resolved.usedCachedId) {

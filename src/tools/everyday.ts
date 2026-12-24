@@ -1,5 +1,6 @@
 // FR-4.4, FR-4.6, MC-AC18
 import type { CallToolResult, Tool, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
+import { extractSpecQuery, type SpecQuery } from '../format/spec-short.js';
 import type { McpHttpClient } from '../http/client.js';
 import type {
   McpOperationDetail,
@@ -50,7 +51,7 @@ export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[
     tools.push({
       name: item.tool,
       description: cleanDescription(item.summary),
-      inputSchema: compactEverydayInputSchema(item.inputSchema, item.path),
+      inputSchema: compactEverydayInputSchema(item.inputSchema, item.path, item.tool),
       annotations: buildOperationAnnotations(item)
     });
   }
@@ -112,6 +113,17 @@ export async function handleEverydayTool(
     return createToolError(resolved.error, deps.secrets);
   }
 
+  let callArgs = args;
+  let specQuery: SpecQuery | undefined;
+  if (operation.operationId === 'getFeatureSpec') {
+    const specExtract = extractSpecQuery(args);
+    if (!specExtract.ok) {
+      return createToolError(specExtract.error, deps.secrets);
+    }
+    callArgs = specExtract.input;
+    specQuery = specExtract.query;
+  }
+
   return callOperation(
     deps.client,
     {
@@ -120,8 +132,12 @@ export async function handleEverydayTool(
       path: operation.path,
       inputSchema: resolved.schema
     },
-    args,
+    callArgs,
     deps.secrets,
-    { allowShortcuts: true, ...(deps.idCache ? { idCache: deps.idCache } : {}) }
+    {
+      allowShortcuts: true,
+      ...(deps.idCache ? { idCache: deps.idCache } : {}),
+      ...(specQuery ? { specQuery } : {})
+    }
   );
 }

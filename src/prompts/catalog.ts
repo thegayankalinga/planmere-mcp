@@ -46,7 +46,7 @@ export const PROMPT_CATALOG: readonly PromptCatalogEntry[] = [
     title: 'What changed since yesterday',
     description: 'What changed since yesterday',
     arguments: [],
-    text: 'Tell me what changed in my Planmere workspaces in the last 24 hours. Only read: do not create, change or delete anything. Use the activity log (find it with find_operations, word "activity"), and read items only where you need more detail. Group by workspace and project, say who made each change, and mark changes made through MCP. Skip workspaces with no changes.'
+    text: 'Tell me what changed in my Planmere workspaces in the last 24 hours. Only read: do not create, change or delete anything. Use what_changed for each project (since: 1), and read items only where you need more detail. Group by workspace and project, say who made each change, and mark changes made through MCP. Skip workspaces with no changes.'
   }
 ];
 

@@ -30,7 +30,9 @@ import {
   handleEverydayTool
 } from './tools/everyday.js';
 import { FIND_OPERATIONS_TOOL, handleFindOperations } from './tools/find.js';
+import { handleFinish } from './tools/finish.js';
 import { RUN_OPERATION_TOOL, handleRunOperation } from './tools/run.js';
+import { handleWhatChanged } from './tools/what-changed.js';
 
 export interface PlanmereServerOptions {
   readonly settings: Settings;
@@ -98,6 +100,10 @@ function registerToolHandlers(ctx: ServerHandlerContext): void {
         return handleRunOperation(deps, args);
       case 'change_spec_part':
         return handleChangeSpecPart(deps, args);
+      case 'finish':
+        return handleFinish(deps, args);
+      case 'what_changed':
+        return handleWhatChanged(deps, args);
       default:
         return handleEverydayTool(deps, name, args);
     }

@@ -13,9 +13,22 @@ interface RawOpenApiDoc {
   components?: Record<string, unknown>;
 }
 
+export function loadContractOp(operationId: string): McpOperationSummary | undefined {
+  const raw = readFileSync(join(repoRoot, 'contract', 'openapi.yaml'), 'utf8');
+  const doc = yaml.load(raw) as RawOpenApiDoc;
+  return extractContractOps(doc, (op) => op.operationId === operationId)[0];
+}
+
 export function loadContractEverydayOps(): McpOperationSummary[] {
   const raw = readFileSync(join(repoRoot, 'contract', 'openapi.yaml'), 'utf8');
   const doc = yaml.load(raw) as RawOpenApiDoc;
+  return extractContractOps(doc, (op) => typeof op['x-mcp-tool'] === 'string');
+}
+
+function extractContractOps(
+  doc: RawOpenApiDoc,
+  predicate: (op: Record<string, unknown>) => boolean
+): McpOperationSummary[] {
   const components = doc.components ?? {};
 
   const resolveNode = (node: unknown, seen = new Set<string>()): unknown => {
@@ -46,7 +59,7 @@ export function loadContractEverydayOps(): McpOperationSummary[] {
     for (const method of Object.keys(pathItem)) {
       if (!HTTP_METHODS.has(method)) continue;
       const op = pathItem[method];
-      if (!op || typeof op['x-mcp-tool'] !== 'string') continue;
+      if (!op || !predicate(op)) continue;
       const params = [...sharedParams, ...(Array.isArray(op.parameters) ? op.parameters : [])].map(
         (p) => resolveNode(p) as Record<string, unknown>
       );
@@ -106,7 +119,7 @@ export function loadContractEverydayOps(): McpOperationSummary[] {
         tags: Array.isArray(op.tags) ? op.tags.map(String) : [],
         access: method === 'get' ? 'read' : 'write',
         destructive: op['x-mcp'] === 'destructive',
-        tool: op['x-mcp-tool'],
+        tool: typeof op['x-mcp-tool'] === 'string' ? op['x-mcp-tool'] : null,
         inputSchema: {
           type: 'object',
           properties: props,

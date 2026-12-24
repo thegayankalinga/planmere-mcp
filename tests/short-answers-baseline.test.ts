@@ -9,6 +9,8 @@ import { DESCRIBE_OPERATION_TOOL } from '../src/tools/describe.js';
 import { buildEverydayTools } from '../src/tools/everyday.js';
 import { FIND_OPERATIONS_TOOL } from '../src/tools/find.js';
 import { RUN_OPERATION_TOOL } from '../src/tools/run.js';
+import { FINISH_TOOL } from '../src/tools/finish.js';
+import { WHAT_CHANGED_TOOL } from '../src/tools/what-changed.js';
 import { SIZE_BUDGETS } from './fixtures/short-answers/budgets.js';
 import {
   activityFixture,
@@ -161,6 +163,8 @@ function measureEverydayToolSchemasFromContract(): {
 
   const allCompacted = [
     ...buildEverydayTools(summaries),
+    ...(summaries.some((s) => s.operationId === 'changeFeatureStatus' || s.operationId === 'completeProjectTask') ? [] : [FINISH_TOOL]),
+    WHAT_CHANGED_TOOL,
     FIND_OPERATIONS_TOOL,
     DESCRIBE_OPERATION_TOOL,
     RUN_OPERATION_TOOL
@@ -253,9 +257,16 @@ describe('S01 short-answers fixtures, budgets, and baseline sizes', () => {
     expect(answerChars(result)).toBeLessThanOrEqual(SIZE_BUDGETS.backlogIdeas18);
   });
 
-  // Switched on in S09.
-  it.skip('MC_AC30_budget_finish_at_most_300_chars', () => {
-    const result = createToolSuccess(featureWithTracksFixture, 200);
+  it('MC_AC30_budget_finish_at_most_300_chars', () => {
+    const doneFeature = {
+      ...featureWithTracksFixture,
+      status: 'done',
+      tracksSummary: featureWithTracksFixture.tracksSummary.map((t) => ({ ...t, level: 'done' }))
+    };
+    const result = createToolSuccess(doneFeature, 200, [], 'short', 'changeFeatureStatus', {
+      method: 'POST',
+      body: { to: 'done', tracks: 'finish' }
+    });
     expect(answerChars(result)).toBeLessThanOrEqual(SIZE_BUDGETS.finish);
   });
 

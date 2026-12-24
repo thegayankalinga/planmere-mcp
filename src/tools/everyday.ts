@@ -17,6 +17,8 @@ import {
 import { CHANGE_SPEC_PART_TOOL } from './change-spec-part.js';
 import { cleanDescription, compactEverydayInputSchema } from './compact-schema.js';
 import { fetchOperationDetail } from './describe.js';
+import { FINISH_TOOL } from './finish.js';
+import { WHAT_CHANGED_TOOL } from './what-changed.js';
 
 const RESERVED_GENERIC_TOOLS = new Set(['find_operations', 'describe_operation', 'run_operation']);
 
@@ -61,6 +63,15 @@ export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[
     items.some((item) => item.operationId === 'updateFeatureSpec')
   ) {
     tools.push(CHANGE_SPEC_PART_TOOL);
+  }
+  if (
+    items.some((item) => item.operationId === 'changeFeatureStatus') ||
+    items.some((item) => item.operationId === 'completeProjectTask')
+  ) {
+    tools.push(FINISH_TOOL);
+  }
+  if (items.some((item) => item.operationId === 'listProjectActivity')) {
+    tools.push(WHAT_CHANGED_TOOL);
   }
   return tools;
 }

@@ -135,12 +135,12 @@ function isNullSchema(value: unknown): boolean {
   return isPlainObject(value) && value.type === 'null';
 }
 
-export function compactSchemaNode(node: unknown, keyName?: string): unknown {
+export function compactSchemaNode(node: unknown, keyName?: string, isTop = true): unknown {
   if (!node || typeof node !== 'object') {
     return node;
   }
   if (Array.isArray(node)) {
-    return node.map((item) => compactSchemaNode(item));
+    return node.map((item) => compactSchemaNode(item, undefined, false));
   }
 
   const flat = flattenAllOf(node as Record<string, unknown>);
@@ -153,7 +153,7 @@ export function compactSchemaNode(node: unknown, keyName?: string): unknown {
     if (key === 'properties' && isPlainObject(value)) {
       const props: Record<string, unknown> = {};
       for (const [propKey, propVal] of Object.entries(value)) {
-        props[propKey] = compactSchemaNode(propVal, propKey);
+        props[propKey] = compactSchemaNode(propVal, propKey, false);
       }
       out.properties = props;
       continue;
@@ -162,7 +162,7 @@ export function compactSchemaNode(node: unknown, keyName?: string): unknown {
       const nonNull = value.filter((branch) => !isNullSchema(branch));
       const hasNull = nonNull.length < value.length;
       if (nonNull.length === 1) {
-        const inner = compactSchemaNode(nonNull[0], keyName);
+        const inner = compactSchemaNode(nonNull[0], keyName, false);
         if (isPlainObject(inner)) {
           const cloned: Record<string, unknown> = { ...inner };
           if (hasNull && typeof cloned.type === 'string') {
@@ -175,10 +175,14 @@ export function compactSchemaNode(node: unknown, keyName?: string): unknown {
           continue;
         }
       }
-      out[key] = value.map((branch) => compactSchemaNode(branch));
+      out[key] = value.map((branch) => compactSchemaNode(branch, undefined, false));
       continue;
     }
-    out[key] = compactSchemaNode(value);
+    out[key] = compactSchemaNode(value, undefined, false);
+  }
+
+  if (!isTop && out.type === 'object' && isPlainObject(out.properties)) {
+    delete out.type;
   }
 
   if (keyName === 'decisions') {

@@ -70,9 +70,15 @@ function readContractTools(contractPath, cleanDescription) {
 }
 
 async function readExtraTools(distDir) {
-  const mod = await import(pathToFileURL(join(distDir, 'tools', 'change-spec-part.js')).href);
+  const [changeSpecMod, finishMod, whatChangedMod] = await Promise.all([
+    import(pathToFileURL(join(distDir, 'tools', 'change-spec-part.js')).href),
+    import(pathToFileURL(join(distDir, 'tools', 'finish.js')).href),
+    import(pathToFileURL(join(distDir, 'tools', 'what-changed.js')).href)
+  ]);
   return [
-    { name: mod.CHANGE_SPEC_PART_TOOL.name, description: mod.CHANGE_SPEC_PART_TOOL.description }
+    { name: changeSpecMod.CHANGE_SPEC_PART_TOOL.name, description: changeSpecMod.CHANGE_SPEC_PART_TOOL.description },
+    { name: finishMod.FINISH_TOOL.name, description: finishMod.FINISH_TOOL.description },
+    { name: whatChangedMod.WHAT_CHANGED_TOOL.name, description: whatChangedMod.WHAT_CHANGED_TOOL.description }
   ];
 }
 

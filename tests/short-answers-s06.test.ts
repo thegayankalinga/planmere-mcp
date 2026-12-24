@@ -18,7 +18,13 @@ import { buildEverydayTools, handleEverydayTool } from '../src/tools/everyday.js
 import { FIND_OPERATIONS_TOOL } from '../src/tools/find.js';
 import { RUN_OPERATION_TOOL } from '../src/tools/run.js';
 import { SIZE_BUDGETS } from './fixtures/short-answers/budgets.js';
-import { loadContractEverydayOps } from './helpers/contract-tools.js';
+import { loadContractEverydayOps, loadContractOp } from './helpers/contract-tools.js';
+
+function loadAllContractToolsOps() {
+  const base = loadContractEverydayOps();
+  const activity = loadContractOp('listProjectActivity');
+  return [...base, ...(activity ? [activity] : [])];
+}
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RULE_NUMBER_PATTERN = /\b(?:FR|NFR|BR|MC-AC|WS-AC|AU-AC|SC-AC|SE|PI|GR|RR|EN)-\d|\bspec-[a-z-]+\.md/i;
@@ -100,7 +106,7 @@ describe('S06 small tool descriptions (MC-AC32)', () => {
   });
 
   it('MC_AC32_all_everyday_and_generic_tools_fit_20000_char_budget', () => {
-    const ops = loadContractEverydayOps();
+    const ops = loadAllContractToolsOps();
     const everyday = buildEverydayTools(ops);
     const allTools = [...everyday, FIND_OPERATIONS_TOOL, DESCRIBE_OPERATION_TOOL, RUN_OPERATION_TOOL];
     const totalChars = JSON.stringify(allTools).length;
@@ -286,7 +292,7 @@ describe('S06 small tool descriptions (MC-AC32)', () => {
   });
 
   it('MC_AC32_manifest_tools_and_prompts_match_compacted_definitions', () => {
-    const ops = loadContractEverydayOps();
+    const ops = loadAllContractToolsOps();
     const expectedTools = [
       ...buildEverydayTools(ops),
       FIND_OPERATIONS_TOOL,

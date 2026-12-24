@@ -127,7 +127,9 @@ describe('generic tools (find_operations, describe_operation, run_operation)', (
       { words: 'baselines project', limit: 5 }
     );
     expect(byTag.isError).toBeUndefined();
-    const structured = byTag.structuredContent as { items: Array<{ operationId: string }> };
+    const byTagText = byTag.content[0]?.type === 'text' ? byTag.content[0].text : '';
+    const structured = JSON.parse(byTagText) as { items: Array<{ operationId: string }> };
+    expect(byTag.structuredContent).toBeUndefined();
     expect(structured.items.map((item) => item.operationId)).toEqual(['listProjectBaselines']);
 
     const tooMany = await handleFindOperations(
@@ -167,18 +169,23 @@ describe('generic tools (find_operations, describe_operation, run_operation)', (
       { operationId: 'listProjectBaselines' }
     );
     expect(described.isError).toBeUndefined();
-    expect(described.structuredContent).toEqual(baselineDetail);
+    expect(described.structuredContent).toBeUndefined();
+    const describedText = described.content[0]?.type === 'text' ? described.content[0].text : '';
+    expect(JSON.parse(describedText)).toEqual(baselineDetail);
 
     const ran = await handleRunOperation(
       { client, operationCache, detailCache, secrets: [settings.mcpKey] },
       {
         operationId: 'listProjectBaselines',
         path: { id: 'ws-1', projectId: 'proj-1' },
-        query: { limit: 10 }
+        query: { limit: 10 },
+        detail: 'full'
       }
     );
     expect(ran.isError).toBeUndefined();
-    expect(ran.structuredContent).toEqual({ items: [{ id: 'b-1' }] });
+    expect(ran.structuredContent).toBeUndefined();
+    const ranText = ran.content[0]?.type === 'text' ? ran.content[0].text : '';
+    expect(ranText).toBe(JSON.stringify({ items: [{ id: 'b-1' }] }));
     expect(requests.map((r) => r.url)).toEqual([
       '/mcp/v1/operations',
       '/mcp/v1/operations/listProjectBaselines',

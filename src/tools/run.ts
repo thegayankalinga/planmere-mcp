@@ -4,6 +4,7 @@ import type { McpHttpClient } from '../http/client.js';
 import { McpHttpError } from '../http/errors.js';
 import type { McpOperationDetail, OperationListCache } from '../operations/list.js';
 import {
+  DETAIL_PROPERTY_SCHEMA,
   callOperation,
   createToolError,
   isPlainObject,
@@ -32,7 +33,8 @@ const RUN_OPERATION_SCHEMA: Tool['inputSchema'] = {
     },
     body: {
       description: 'JSON request body payload.'
-    }
+    },
+    detail: DETAIL_PROPERTY_SCHEMA
   },
   additionalProperties: false
 };
@@ -66,6 +68,9 @@ function buildOperationInput(args: Record<string, unknown>): Record<string, unkn
   }
   if (args.body !== undefined) {
     input.body = args.body;
+  }
+  if (args.detail !== undefined) {
+    input.detail = args.detail;
   }
   return input;
 }

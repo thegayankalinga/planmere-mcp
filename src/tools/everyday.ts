@@ -10,6 +10,7 @@ import {
   callOperation,
   createToolError,
   isPlainObject,
+  withDetailProperty,
   type JsonSchemaObject
 } from './call.js';
 import { fetchOperationDetail } from './describe.js';
@@ -42,9 +43,9 @@ export function buildOperationAnnotations(
 
 function toToolInputSchema(schema: McpOperationSummary['inputSchema']): Tool['inputSchema'] {
   if (isPlainObject(schema) && schema.type === 'object') {
-    return schema as Tool['inputSchema'];
+    return withDetailProperty(schema as Tool['inputSchema']);
   }
-  return EMPTY_OBJECT_SCHEMA;
+  return withDetailProperty(EMPTY_OBJECT_SCHEMA);
 }
 
 export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[] {

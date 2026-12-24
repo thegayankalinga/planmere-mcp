@@ -197,9 +197,10 @@ describe('S01 short-answers fixtures, budgets, and baseline sizes', () => {
     for (const c of cases) {
       const result = createToolSuccess(c.payload, 200);
       expect(textChars(result)).toBeGreaterThan(0);
-      expect(structuredChars(result)).toBeGreaterThan(0);
-      expect(answerChars(result)).toBe(textChars(result) + structuredChars(result));
-      expect(jsonChars(c.payload)).toBe(structuredChars(result));
+      expect(structuredChars(result)).toBe(0);
+      expect(answerChars(result)).toBe(textChars(result));
+      const fullResult = createToolSuccess(c.payload, 200, [], 'full');
+      expect(jsonChars(c.payload)).toBe(textChars(fullResult));
     }
 
     const toolStats = measureEverydayToolSchemasFromContract();

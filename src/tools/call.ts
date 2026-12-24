@@ -1,11 +1,23 @@
 // FR-3.4, FR-3.5, MC-AC20
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { CallToolResult, Tool } from '@modelcontextprotocol/sdk/types.js';
+import { formatGeneralShort } from '../format/general-short.js';
 import type { HttpMethod, HttpRequestOptions, McpHttpClient } from '../http/client.js';
 import { McpHttpError } from '../http/errors.js';
 import { redact } from '../log.js';
 
 export type JsonSchemaObject = Readonly<Record<string, unknown>>;
+export type DetailLevel = 'short' | 'full';
+
+export const DETAIL_PROPERTY_SCHEMA = {
+  type: 'string',
+  enum: ['short', 'full'],
+  description: 'Answer size: short (default) or full.'
+} as const;
+
+export type DetailExtractResult =
+  | { readonly ok: true; readonly detail: DetailLevel; readonly input: unknown }
+  | { readonly ok: false; readonly error: string };
 
 export interface OperationCallTarget {
   readonly operationId: string;
@@ -124,6 +136,34 @@ export function fillPathTemplate(
   return { ok: true, path: filled };
 }
 
+export function withDetailProperty(schema: Tool['inputSchema']): Tool['inputSchema'] {
+  const existingProps = isPlainObject(schema.properties) ? schema.properties : {};
+  return {
+    ...schema,
+    properties: {
+      ...existingProps,
+      detail: DETAIL_PROPERTY_SCHEMA
+    }
+  };
+}
+
+export function extractDetail(rawInput: unknown): DetailExtractResult {
+  if (!isPlainObject(rawInput) || rawInput.detail === undefined) {
+    return { ok: true, detail: 'short', input: rawInput };
+  }
+  const value = rawInput.detail;
+  if (value !== 'short' && value !== 'full') {
+    return { ok: false, error: 'Invalid input: detail: must be "short" or "full"' };
+  }
+  const rest: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(rawInput)) {
+    if (key !== 'detail') {
+      rest[key] = entry;
+    }
+  }
+  return { ok: true, detail: value, input: rest };
+}
+
 export function createToolError(
   message: string,
   secrets: readonly string[] = []
@@ -137,22 +177,13 @@ export function createToolError(
 export function createToolSuccess(
   data: unknown,
   status?: number,
-  secrets: readonly string[] = []
+  secrets: readonly string[] = [],
+  detail: DetailLevel = 'short'
 ): CallToolResult {
   const payload = data === undefined ? { status: status ?? 204 } : data;
-  const serialized = JSON.stringify(payload, null, 2);
-  const redactedText = redact(serialized, secrets);
-
-  if (isPlainObject(payload)) {
-    const structuredContent = JSON.parse(redactedText) as Record<string, unknown>;
-    return {
-      content: [{ type: 'text', text: redactedText }],
-      structuredContent
-    };
-  }
-
+  const text = detail === 'full' ? JSON.stringify(payload) : formatGeneralShort(payload);
   return {
-    content: [{ type: 'text', text: redactedText }]
+    content: [{ type: 'text', text: redact(text, secrets) }]
   };
 }
 
@@ -162,7 +193,11 @@ export async function callOperation(
   rawInput: unknown,
   secrets: readonly string[] = []
 ): Promise<CallToolResult> {
-  const input = rawInput === undefined ? {} : rawInput;
+  const extracted = extractDetail(rawInput === undefined ? {} : rawInput);
+  if (!extracted.ok) {
+    return createToolError(extracted.error, secrets);
+  }
+  const input = extracted.input;
   const validationError = validateSchema(operation.inputSchema, input);
   if (validationError !== undefined) {
     return createToolError(validationError, secrets);
@@ -186,7 +221,7 @@ export async function callOperation(
 
   try {
     const response = await client.request<unknown>(requestOptions);
-    return createToolSuccess(response.data, response.status, secrets);
+    return createToolSuccess(response.data, response.status, secrets, extracted.detail);
   } catch (err) {
     if (err instanceof McpHttpError) {
       return createToolError(err.message, secrets);

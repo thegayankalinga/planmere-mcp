@@ -98,7 +98,7 @@ export async function handleDescribeOperation(
   const operationId = (args as { operationId: string }).operationId;
   try {
     const detail = await fetchOperationDetail(deps.client, deps.detailCache, operationId);
-    return createToolSuccess(detail, 200, deps.secrets);
+    return createToolSuccess(detail, 200, deps.secrets, 'full');
   } catch (err) {
     if (err instanceof McpHttpError) {
       return createToolError(err.message, deps.secrets);

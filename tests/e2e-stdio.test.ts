@@ -182,7 +182,8 @@ describe('E2E MCP server over stdio', () => {
         operationId: 'createFeature',
         path: { id: 'ws/1', projectId: 'proj-1' },
         query: { dryRun: true },
-        body: goodBody
+        body: goodBody,
+        detail: 'full'
       }
     });
     expect(valid.isError).toBeUndefined();
@@ -192,7 +193,8 @@ describe('E2E MCP server over stdio', () => {
     expect(opCalls[0]?.method).toBe('POST');
     expect(opCalls[0]?.url).toBe('/mcp/v1/workspaces/ws%2F1/projects/proj-1/features?dryRun=true');
     expect(JSON.parse(opCalls[0]?.body ?? '{}')).toEqual(goodBody);
-    expect(valid.structuredContent).toEqual({
+    expect(valid.structuredContent).toBeUndefined();
+    expect(JSON.parse(getFirstText(valid))).toEqual({
       created: true,
       url: '/mcp/v1/workspaces/ws%2F1/projects/proj-1/features?dryRun=true',
       payload: goodBody

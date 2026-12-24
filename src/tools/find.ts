@@ -109,6 +109,7 @@ export async function handleFindOperations(
   return createToolSuccess(
     { contractVersion: loadResult.data.contractVersion, ...filtered },
     200,
-    deps.secrets
+    deps.secrets,
+    'full'
   );
 }

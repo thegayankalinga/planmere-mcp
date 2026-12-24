@@ -130,7 +130,9 @@ describe('E2E reload over stdio (MC-AC17)', () => {
         name: 'find_operations',
         arguments: { words: 'milestones' }
       });
-      const beforeStructured = before.structuredContent as { items: Array<{ operationId: string }> };
+      const beforeText = Array.isArray(before.content) && before.content[0]?.type === 'text' ? before.content[0].text : '';
+      const beforeStructured = JSON.parse(beforeText) as { items: Array<{ operationId: string }> };
+      expect(before.structuredContent).toBeUndefined();
       expect(beforeStructured.items).toHaveLength(0);
 
       contractVersion = '0.40.0';
@@ -167,7 +169,9 @@ describe('E2E reload over stdio (MC-AC17)', () => {
         name: 'find_operations',
         arguments: { words: 'milestones' }
       });
-      const afterStructured = after.structuredContent as { items: Array<{ operationId: string }> };
+      const afterText = Array.isArray(after.content) && after.content[0]?.type === 'text' ? after.content[0].text : '';
+      const afterStructured = JSON.parse(afterText) as { items: Array<{ operationId: string }> };
+      expect(after.structuredContent).toBeUndefined();
       expect(afterStructured.items.map((item) => item.operationId)).toEqual([
         'listProjectMilestones'
       ]);

@@ -200,8 +200,8 @@ describe('tool mapping, annotations, validation, and call path', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]?.method).toBe('DELETE');
     expect(requests[0]?.url).toBe('/mcp/v1/workspaces/ws%2F1/grants/g-9');
-    expect(result.structuredContent).toEqual({ status: 204 });
+    expect(result.structuredContent).toBeUndefined();
     const text = result.content[0]?.type === 'text' ? result.content[0].text : '';
-    expect(JSON.parse(text)).toEqual({ status: 204 });
+    expect(text).toBe('status: 204');
   });
 });

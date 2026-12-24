@@ -84,10 +84,10 @@ The server resolves and caches IDs per MCP key while it runs. If a project code 
 
 ### Focused tools
 
-- `get_feature_spec`: accepts optional `part` (`goal`, `criteria`, `requirements`, `references`), `section` (heading name), and `number` (when a heading appears more than once). Without `section`, parts over 4,000 characters show their heading outline with sizes and instructions to read one section or the full part.
+- `get_feature_spec`: accepts optional `part` (`goal`, `criteria`, `requirements`, `references`), `section` (heading name), `number` (when a heading appears more than once), and `find` (text search of at least 3 characters, case-insensitive). With `find`, the answer starts with a one-line feature header (`code | status | name | expected <date>`), then returns up to 5 matching places (at most 1,500 characters) with part, heading breadcrumb, and exact verbatim surrounding lines ready for `change_spec_part`. `find` searches `part` or `goal`, `criteria`, and `requirements`, and cannot be combined with `section`, `number`, or `part: "references"`. Without `section` or `find`, parts over 4,000 characters show their heading outline with sizes and instructions to read one section or the full part.
 - `change_spec_part`: replaces exact `old` text with `new` text in one spec part (`goal`, `criteria`, `requirements`). Nothing is saved unless `old` appears exactly once.
 - `finish`: marks a feature (with its tracks) or a task done in one call.
-- `what_changed`: lists recent project changes using `since` (date or number of days), newest first, up to 50 lines per page with cursor continuation.
+- `what_changed`: lists recent project changes using `since` (date or number of days), newest first, up to 50 entries per page with cursor continuation. Lines are grouped under UTC day headings (`YYYY-MM-DD (UTC)` on the first line, `HH:MM` per row), the actor or MCP key is named once on top when shared (or only where it changes), and same-minute changes to the same item by the same actor are merged onto one line.
 
 ## Settings
 

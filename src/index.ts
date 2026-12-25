@@ -23,6 +23,8 @@ import {
   type Settings
 } from './settings.js';
 import { handleChangeSpecPart } from './tools/change-spec-part.js';
+import { handleCreateTaskGroup } from './tools/create-task-group.js';
+import { PendingTaskGroupStore } from './tools/create-task-group-store.js';
 import { DESCRIBE_OPERATION_TOOL, handleDescribeOperation } from './tools/describe.js';
 import {
   buildEverydayTools,
@@ -71,6 +73,7 @@ interface ServerHandlerContext {
   readonly operationCache: OperationListCache;
   readonly detailCache: Map<string, McpOperationDetail>;
   readonly idCache: IdResolverCache;
+  readonly pendingTaskGroups: PendingTaskGroupStore;
   readonly secrets: readonly string[];
   readonly onReload: (changed: boolean) => Promise<void>;
 }
@@ -87,6 +90,7 @@ function registerToolHandlers(ctx: ServerHandlerContext): void {
       operationCache: ctx.operationCache,
       detailCache: ctx.detailCache,
       idCache: ctx.idCache,
+      pendingTaskGroups: ctx.pendingTaskGroups,
       secrets: ctx.secrets
     };
 
@@ -110,6 +114,8 @@ function registerToolHandlers(ctx: ServerHandlerContext): void {
         return handleWhatIsNext(deps, args);
       case 'tick_step':
         return handleTickStep(deps, args);
+      case 'create_task_group':
+        return handleCreateTaskGroup(deps, args);
       default:
         return handleEverydayTool(deps, name, args);
     }
@@ -150,6 +156,7 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
   const operationCache = options.operationCache ?? new OperationListCache(client);
   const detailCache = new Map<string, McpOperationDetail>();
   const idCache = new IdResolverCache();
+  const pendingTaskGroups = new PendingTaskGroupStore();
   const server = new Server(
     { name: 'planmere-mcp', version },
     { capabilities: { tools: { listChanged: true }, prompts: {} } }
@@ -165,7 +172,16 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
     setSignature: (sig) => { lastToolsSignature = sig; }
   });
 
-  registerToolHandlers({ server, client, operationCache, detailCache, idCache, secrets, onReload });
+  registerToolHandlers({
+    server,
+    client,
+    operationCache,
+    detailCache,
+    idCache,
+    pendingTaskGroups,
+    secrets,
+    onReload
+  });
   registerPromptHandlers(server);
 
   return {

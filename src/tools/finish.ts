@@ -17,7 +17,7 @@ import {
 } from './call.js';
 import { resolveToolInputSchema, type EverydayToolDeps } from './everyday.js';
 
-const ALLOWED_ARGS = new Set(['workspace', 'project', 'item', 'date', 'detail']);
+const ALLOWED_ARGS = new Set(['workspace', 'project', 'item', 'date', 'group', 'detail']);
 const FEATURE_CODE_RE = /^F-?\d+$/i;
 const TASK_CODE_RE = /^T-?\d+$/i;
 
@@ -31,6 +31,7 @@ export const FINISH_TOOL: Tool = {
       project: { type: 'string' },
       item: { type: 'string' },
       date: { type: 'string' },
+      group: { type: 'boolean' },
       detail: { type: 'string', enum: ['short', 'full'] }
     },
     required: ['project', 'item']
@@ -43,6 +44,7 @@ interface ParsedFinishArgs {
   readonly project: string;
   readonly item: string;
   readonly date: string | undefined;
+  readonly group: boolean | undefined;
   readonly detail: DetailLevel;
 }
 
@@ -77,6 +79,11 @@ function parseFinishArgs(rawArgs: unknown): { ok: true; value: ParsedFinishArgs 
     if (!date) return { ok: false, error: 'Invalid input: date: must be a non-empty string' };
   }
 
+  const rawGroup = getOwn(input, 'group');
+  if (rawGroup !== undefined && typeof rawGroup !== 'boolean') {
+    return { ok: false, error: 'Invalid input: group: must be a boolean' };
+  }
+
   let project = asNonEmpty(getOwn(input, 'project'));
   let item = asNonEmpty(getOwn(input, 'item'));
   if (!project && item) {
@@ -89,7 +96,7 @@ function parseFinishArgs(rawArgs: unknown): { ok: true; value: ParsedFinishArgs 
   if (!project) return { ok: false, error: 'Invalid input: project: missing required field' };
   if (!item) return { ok: false, error: 'Invalid input: item: missing required field' };
 
-  return { ok: true, value: { workspace, project, item, date, detail: detailRes.detail } };
+  return { ok: true, value: { workspace, project, item, date, group: rawGroup, detail: detailRes.detail } };
 }
 
 function appendSkipped(result: CallToolResult, skipped: readonly string[], secrets: readonly string[]): CallToolResult {
@@ -228,7 +235,9 @@ async function finishTask(
 
   const taskId = asNonEmpty(getOwn(read.data, 'id')) ?? asNonEmpty(getOwn(read.resolvedPath, 'taskId'));
   const pathParams: Record<string, unknown> = { ...read.resolvedPath, ...(taskId ? { taskId } : {}) };
-  const body: Record<string, unknown> = parsed.date ? { completionDate: parsed.date } : {};
+  const body: Record<string, unknown> = {};
+  if (parsed.date) body.completionDate = parsed.date;
+  if (parsed.group === true) body.finishGroupTasks = true;
   const fullInput = { path: pathParams, body };
   const valError = validateSchema(schemaRes.schema, fullInput);
   if (valError !== undefined) return createToolError(valError, deps.secrets);
@@ -243,6 +252,20 @@ async function finishTask(
     });
     return appendSkipped(result, read.skipped, deps.secrets);
   } catch (err) {
+    if (err instanceof McpHttpError && err.status === 409 && err.code === 'group_has_open_tasks') {
+      const openCount =
+        err.problem && typeof (err.problem as Record<string, unknown>).openTaskCount === 'number'
+          ? ((err.problem as Record<string, unknown>).openTaskCount as number)
+          : undefined;
+      if (openCount !== undefined) {
+        const noun = openCount === 1 ? 'task is' : 'tasks are';
+        return createToolError(
+          `${openCount} ${noun} still open. Call finish again with group: true.`,
+          deps.secrets
+        );
+      }
+      return createToolError(`${errMsg(err)}\nCall finish again with group: true.`, deps.secrets);
+    }
     return createToolError(errMsg(err), deps.secrets);
   }
 }

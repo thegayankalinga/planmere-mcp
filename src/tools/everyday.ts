@@ -16,6 +16,8 @@ import {
 } from './call.js';
 import { CHANGE_SPEC_PART_TOOL } from './change-spec-part.js';
 import { cleanDescription, compactEverydayInputSchema } from './compact-schema.js';
+import { CREATE_TASK_GROUP_TOOL } from './create-task-group.js';
+import type { PendingTaskGroupStore } from './create-task-group-store.js';
 import { fetchOperationDetail } from './describe.js';
 import { FINISH_TOOL } from './finish.js';
 import { handleFindInSpec } from './spec-find.js';
@@ -30,6 +32,7 @@ export interface EverydayToolDeps {
   readonly operationCache: OperationListCache;
   readonly detailCache: Map<string, McpOperationDetail>;
   readonly idCache?: IdResolverCache;
+  readonly pendingTaskGroups?: PendingTaskGroupStore;
   readonly secrets: readonly string[];
 }
 
@@ -86,6 +89,9 @@ export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[
   }
   if (items.some((item) => item.operationId === 'tickTaskStep')) {
     tools.push(TICK_STEP_TOOL);
+  }
+  if (items.some((item) => item.operationId === 'createTaskGroup')) {
+    tools.push(CREATE_TASK_GROUP_TOOL);
   }
   return tools;
 }

@@ -86,8 +86,17 @@ The server resolves and caches IDs per MCP key while it runs. If a project code 
 
 - `get_feature_spec`: accepts optional `part` (`goal`, `criteria`, `requirements`, `references`), `section` (heading name), `number` (when a heading appears more than once), and `find` (text search of at least 3 characters, case-insensitive). With `find`, the answer starts with a one-line feature header (`code | status | name | expected <date>`), then returns up to 5 matching places (at most 1,500 characters) with part, heading breadcrumb, and exact verbatim surrounding lines ready for `change_spec_part`. `find` searches `part` or `goal`, `criteria`, and `requirements`, and cannot be combined with `section`, `number`, or `part: "references"`. Without `section` or `find`, parts over 4,000 characters show their heading outline with sizes and instructions to read one section or the full part.
 - `change_spec_part`: replaces exact `old` text with `new` text in one spec part (`goal`, `criteria`, `requirements`). Nothing is saved unless `old` appears exactly once.
-- `finish`: marks a feature (with its tracks) or a task done in one call.
+- `finish`: marks a feature (with its tracks) or a task done in one call. For a task group with open child tasks, Planmere tells you how many are open and asks you to call `finish` again with `group: true`.
 - `what_changed`: lists recent project changes using `since` (date or number of days), newest first, up to 50 entries per page with cursor continuation. Lines are grouped under UTC day headings (`YYYY-MM-DD (UTC)` on the first line, `HH:MM` per row), the actor or MCP key is named once on top when shared (or only where it changes), and same-minute changes to the same item by the same actor are merged onto one line.
+
+### Writing a guide
+
+Use `create_task_group` to write a whole guide (a task group and its child tasks) in one call:
+
+- Pass `project`, `name`, optional `notes`, `in_order: true` (when each task starts after the one before it), `private`, and `tasks`.
+- Inside each task's `notes`, write steps as `- [ ]` checklist lines. Each task can also include `dueDate` and `needsAbout`.
+- Planmere generates all IDs for you. If a network or server error leaves the result unclear, retrying the same call within 10 minutes reuses those IDs so nothing is created twice.
+- Work through the guide with `what_is_next` (shows the next open task in order), `tick_step` (ticks checklist steps by number or text), and `finish` (completes a task, or a whole group with `group: true`).
 
 ## Settings
 

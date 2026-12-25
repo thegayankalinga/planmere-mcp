@@ -32,7 +32,7 @@ export const CHANGE_SPEC_PART_TOOL: Tool = {
     },
     required: ['project', 'item', 'part', 'old', 'new']
   },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  annotations: { destructiveHint: false, openWorldHint: false }
 };
 
 interface ParsedChangeArgs {

@@ -124,17 +124,13 @@ describe('E2E MCP server over stdio', () => {
 
     const delTool = listed.tools.find((tool) => tool.name === 'delete_workspace_grant');
     expect(delTool?.annotations).toEqual({
-      readOnlyHint: false,
       destructiveHint: true,
-      idempotentHint: false,
       openWorldHint: false
     });
 
     const getTool = listed.tools.find((tool) => tool.name === 'get_me');
     expect(getTool?.annotations).toEqual({
       readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
       openWorldHint: false
     });
   });

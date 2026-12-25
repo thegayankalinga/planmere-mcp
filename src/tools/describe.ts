@@ -39,8 +39,6 @@ export const DESCRIBE_OPERATION_TOOL: Tool = {
   inputSchema: DESCRIBE_OPERATION_TOOL_SCHEMA,
   annotations: {
     readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
     openWorldHint: false
   }
 };

@@ -176,32 +176,32 @@ describe('S06 small tool descriptions (MC-AC32)', () => {
       const body = ((tool?.inputSchema.properties as Record<string, unknown>)?.body as {
         properties?: Record<string, Record<string, unknown>>;
       })?.properties;
-      expect(body?.decisions, `${name}.decisions missing`).toBeDefined();
-      expect(typeof body?.decisions?.description).toBe('string');
-      expect((body?.decisions?.description as string).length).toBeLessThanOrEqual(100);
-      expect((body?.decisions?.description as string).toLowerCase()).toContain('preview');
+      expect(body?.decisions, `${name}.decisions missing`).toEqual({
+        type: 'array',
+        items: { type: 'object' },
+        description: 'Answers to a preview, see describe_operation.'
+      });
 
       expect(body?.basedOnVersion, `${name}.basedOnVersion missing`).toBeDefined();
       expect(typeof body?.basedOnVersion?.description).toBe('string');
       expect((body?.basedOnVersion?.description as string).length).toBeLessThanOrEqual(100);
       expect((body?.basedOnVersion?.description as string).toLowerCase()).toContain('preview');
-
-      const choiceEnum = ((body?.decisions?.items as { properties?: { choice?: { enum?: string[] } } })?.properties?.choice?.enum) ?? [];
-      expect(choiceEnum).toContain('keep_pin');
-      expect(choiceEnum).toContain('finish');
     }
   });
 
   it('MC_AC32_hints_preserved_on_every_tool', () => {
     const ops = loadContractEverydayOps();
     const everyday = buildEverydayTools(ops);
-    for (const tool of everyday) {
-      expect(typeof tool.annotations?.readOnlyHint).toBe('boolean');
-      expect(typeof tool.annotations?.destructiveHint).toBe('boolean');
-    }
-    for (const tool of [FIND_OPERATIONS_TOOL, DESCRIBE_OPERATION_TOOL, RUN_OPERATION_TOOL]) {
-      expect(typeof tool.annotations?.readOnlyHint).toBe('boolean');
-      expect(typeof tool.annotations?.destructiveHint).toBe('boolean');
+    for (const tool of [...everyday, FIND_OPERATIONS_TOOL, DESCRIBE_OPERATION_TOOL, RUN_OPERATION_TOOL]) {
+      expect(tool.annotations?.openWorldHint).toBe(false);
+      if (tool.annotations?.readOnlyHint === true) {
+        expect(tool.annotations.destructiveHint).toBeUndefined();
+        expect(tool.annotations.idempotentHint).toBeUndefined();
+      } else {
+        expect(tool.annotations?.readOnlyHint).toBeUndefined();
+        expect(typeof tool.annotations?.destructiveHint).toBe('boolean');
+        expect(tool.annotations?.idempotentHint).not.toBe(false);
+      }
     }
   });
 

@@ -80,8 +80,7 @@ describe('S07 read a part of a spec (FR-10.7)', () => {
   it('MC_AC32_get_feature_spec_schema_adds_part_section_number_and_stays_in_budget', () => {
     const everyday = buildEverydayTools(loadContractEverydayOps());
     const specTool = everyday.find((t) => t.name === 'get_feature_spec');
-    expect(specTool?.annotations?.readOnlyHint).toBe(true);
-    expect(specTool?.annotations?.destructiveHint).toBe(false);
+    expect(specTool?.annotations).toEqual({ readOnlyHint: true, openWorldHint: false });
     const props = (specTool?.inputSchema.properties ?? {}) as Record<string, Record<string, unknown>>;
     expect(props.part).toEqual({ type: 'string', enum: ['goal', 'criteria', 'requirements', 'references'] });
     expect(props.section).toEqual({ type: 'string' });

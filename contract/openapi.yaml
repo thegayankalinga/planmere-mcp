@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Project Tracker API
-  version: 0.71.0
+  version: 0.73.1
   description: |
     OpenAPI 3.1 specification for the Project Tracker backend and client applications.
 
@@ -943,6 +943,287 @@ paths:
                     memberCount: 3
                     needsYouCount: 0
                     version: 1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/me/up-next:
+    get:
+      operationId: getMyUpNext
+      x-mcp: allowed
+      tags:
+        - Home
+      summary: Get the caller's Up next list across all active workspaces
+      description: |
+        Returns the caller's ordered **Up next** list across all workspaces where they are active (`spec-app-shell.md` FR-6.6, FR-10).
+        - Filter to one workspace with optional `workspaceId`.
+        - `timeZone` (IANA) determines today, this week, last start date, and Not today boundaries.
+        - Returns `totalCount`, `criticalCount` (`FR-10.10`), `waitingCount`, `notTodayCount`, `putFirst`, `doneToday` (`FR-10.12`), and `asOf`.
+        - `waitsFor` on each item is always empty here; use `listMyWaitingFor` for Waiting for items.
+        Roles: any authenticated user (each workspace read under its own access rules).
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/UpNextWorkspaceIdQueryParameter'
+        - $ref: '#/components/parameters/UpNextTimeZoneQueryParameter'
+        - $ref: '#/components/parameters/UpNextLimitQueryParameter'
+        - $ref: '#/components/parameters/PageCursorQueryParameter'
+      responses:
+        '200':
+          description: Page of Up next items returned.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyUpNextResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/me/up-next/waiting:
+    get:
+      operationId: listMyWaitingFor
+      x-mcp: allowed
+      tags:
+        - Home
+      summary: List items the caller is waiting for across all active workspaces
+      description: |
+        Returns the paged list of items assigned to the caller that cannot start yet because other open items hold them back (`spec-app-shell.md` FR-6.6).
+        Each item populates `waitsFor[]` with the open items holding it back, their person, and due date.
+        Roles: any authenticated user (each workspace read under its own access rules).
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/UpNextWorkspaceIdQueryParameter'
+        - $ref: '#/components/parameters/UpNextTimeZoneQueryParameter'
+        - $ref: '#/components/parameters/UpNextLimitQueryParameter'
+        - $ref: '#/components/parameters/PageCursorQueryParameter'
+      responses:
+        '200':
+          description: Page of Waiting for items returned.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyWaitingForResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/me/up-next/first:
+    put:
+      operationId: setMyUpNextFirst
+      x-mcp: blocked
+      tags:
+        - Home
+      summary: Set the caller's Put first order in Up next
+      description: |
+        Replaces the caller's full Put first list in order (at most 50 items; `spec-app-shell.md` FR-10.6, AS-AC21).
+        - Take `putFirst` from `getMyUpNext`, change it, and send it back whole.
+        - Sending an empty list clears Put first.
+        - Private to the caller; nobody else (admins included) can read or change it.
+        - An unknown or foreign ID is accepted and silently ignored when reading, so nobody can test whether an ID exists.
+        Roles: any authenticated user.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/ClientIdHeader'
+        - $ref: '#/components/parameters/ClientSeqHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMyUpNextFirstRequest'
+      responses:
+        '200':
+          description: Put first list saved.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyUpNextFirstResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/me/up-next/not-today:
+    put:
+      operationId: hideFromUpNextToday
+      x-mcp: blocked
+      tags:
+        - Home
+      summary: Hide an item from Up next until next morning
+      description: |
+        Hides an item from the caller's Up next until next morning in the given IANA `timeZone` (`spec-app-shell.md` FR-10.6, AS-AC21).
+        - Private to the caller; nobody else (admins included) can read or change it.
+        - An unknown or foreign ID is accepted and silently ignored when reading, so nobody can test whether an ID exists.
+        Roles: any authenticated user.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/ClientIdHeader'
+        - $ref: '#/components/parameters/ClientSeqHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HideFromUpNextTodayRequest'
+      responses:
+        '200':
+          description: Item hidden until the returned UTC moment.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HideFromUpNextTodayResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/me/up-next/not-today/{kind}/{itemId}:
+    delete:
+      operationId: showInUpNextAgain
+      x-mcp: blocked
+      tags:
+        - Home
+      summary: Undo Not today for an item in Up next
+      description: |
+        Removes a Not today entry so the item shows in Up next again (for Undo; `spec-app-shell.md` FR-10.6).
+        Returns 204 even when nothing was stored for that item.
+        Roles: any authenticated user.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/ClientIdHeader'
+        - $ref: '#/components/parameters/ClientSeqHeader'
+        - name: kind
+          in: path
+          required: true
+          description: Kind of Up next item.
+          schema:
+            $ref: '#/components/schemas/UpNextItemKind'
+        - name: itemId
+          in: path
+          required: true
+          description: Stable identifier of the item.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          example: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+      responses:
+        '204':
+          description: Item is no longer hidden for today (also returned when nothing was there).
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/me/home-projects:
+    get:
+      operationId: listMyHomeProjects
+      x-mcp: allowed
+      tags:
+        - Home
+      summary: List caller's Home projects across all active workspaces
+      description: |
+        Returns a paged list of active projects the caller manages or has tracks assigned in across all active workspaces (`HomeMyProjectItem` plus `workspace`; `spec-app-shell.md` FR-6.6).
+        Roles: any authenticated user.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/PageLimitQueryParameter'
+        - $ref: '#/components/parameters/PageCursorQueryParameter'
+      responses:
+        '200':
+          description: Page of Home projects returned.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyHomeProjectsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3029,6 +3310,7 @@ paths:
                 pinnedItemsLimit: 10
                 recentItemsLimit: 5
                 needsYouLimit: 20
+                upNextLargeCards: 3
                 projectsGroupsClosedAbove: 20
                 liveUpdatePingSeconds: 70
                 aiEnabled: true
@@ -12689,7 +12971,7 @@ paths:
         - Returns per-item results (`BulkItemResult`: `id`, `code`, `applied`, `errorCode`, `reason`) so items that cannot take the move are skipped while the rest are saved:
           - `reopen_one_by_one`: `done` feature moved to another status (Done features must be reopened one by one, FS6).
           - `backlog_item`: feature is in Backlog (outside the plan, FS10).
-          - `status_move_not_allowed`: status move is not allowed from the feature's current status (FS12).
+          - `status_move_not_allowed`: status move is not allowed from the feature's current status (FS12), or `to: backlog` (moving to Backlog is not supported in bulk changes and is skipped for each item with `status_move_not_allowed`; FS14).
         - Whole-call 409 conflicts: `reason_required` (`to: dropped` with no reason), `project_read_only`, `project_archived`, or `preview_stale` (returns a fresh `ChangePreview`).
         - Each applied feature records its own status history entry (P17) and audit entry (P11); sends one `project` live event per batch with every changed ID (D41).
         - Roles: Project Managers, Project Editors, and workspace admins (checked per item, P4a).
@@ -13234,11 +13516,12 @@ paths:
       x-mcp-tool: set_feature_status
       tags:
         - Features
-      summary: Change feature status by hand (pins status)
+      summary: Change feature status by hand (pins status except when moving to backlog)
       description: |
-        Changes a feature's status by hand and pins it (`statusPinned: true`) until released via `POST .../status-pin/release` (`spec-features.md` section 2, FS2, FS4, FS6, FS9, FS12, FE-AC05–FE-AC07, FE-AC09, P17, C37, D35).
+        Changes a feature's status by hand and pins it (`statusPinned: true`) until released via `POST .../status-pin/release`, except when moving to `backlog`, which clears pins and does not pin the status (`spec-features.md` section 2, FS2, FS4, FS6, FS9, FS12, FS14, FE-AC05–FE-AC07, FE-AC09, FE-AC26–FE-AC28, P17, C37, D35).
         Rules:
-        - Allowed manual transitions (FS12): any status in the plan ↔ any other in the plan; any → `dropped` (reason required); `done` → reopen (reason required; refused with 409 `released_feature_locked` if the feature's release is `released`, FS6, RE-AC10).
+        - Allowed manual transitions (FS12, FS14): any status in the plan ↔ any other in the plan; any → `dropped` (reason required); `done` → reopen (reason required; refused with 409 `released_feature_locked` if the feature's release is `released`, FS6, RE-AC10); in-plan `waiting` or `ready` → `backlog` (FS14, see below).
+        - Moving to `backlog` (FS14, FE-AC26–FE-AC28): allowed when the feature is `waiting` or `ready` (a hand-pinned status counts as what it shows), has no `actualStart`, and every track is `notStarted` or `notApplicable`. Does not pin the status (`statusPinned: false`). Keeps code, name, length, link, modules, `internalOnly`, spec, tasks, external dependencies, and links to pull requests; removes group, release, milestones, links to other features, pins, tracks (with people, hours, and dates), and open code-link suggestions. Refused with 409 `status_move_not_allowed` (`"Work has started on this feature. Drop it instead."`) when work has started, 409 `limit_reached` when the Backlog is full (200 active, 1,000 total), 409 `released_feature_locked` when its release is `released`, or 409 `project_archived` / `project_read_only`. In `?dryRun=true`, warnings list what will be removed by name.
         - Marking `done` with unfinished tracks prompts `tracks` = `finish` (moves unfinished tracks to `done`) or `keep` (leaves tracks as they are; FS4, FS9, FE-AC06). `completionDate` defaults to today in the project's time zone and cannot be before start or in the future (FE-AC09).
         - Reopening a `done` feature requires `reason` (`reason_required`), clears `completionDate`, and accepts `reopenTracks[]` specifying which tracks move back from `done` and to which level; status then follows the tracks (FS6, C37).
         - Supports `?dryRun=true` + `ApplyChangeRequest`.
@@ -13294,16 +13577,38 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Conflict — `status_move_not_allowed`, `reason_required`, `released_feature_locked`, `project_read_only`, `project_archived`, or `preview_stale`.
+          description: Conflict — `status_move_not_allowed`, `reason_required`, `released_feature_locked`, `limit_reached`, `project_read_only`, `project_archived`, or `preview_stale`.
           content:
             application/problem+json:
               schema:
                 anyOf:
                   - $ref: '#/components/schemas/Problem'
+                  - $ref: '#/components/responses/LimitReached/content/application~1problem+json/schema'
                   - $ref: '#/components/schemas/PreviewStaleProblem'
               examples:
                 statusMoveNotAllowed:
                   $ref: '#/components/responses/Conflict/content/application~1problem+json/examples/statusMoveNotAllowed'
+                backlogMoveWorkStarted:
+                  summary: Work has started on this feature; cannot move to Backlog
+                  value:
+                    type: "about:blank"
+                    title: "Conflict"
+                    status: 409
+                    detail: "Work has started on this feature. Drop it instead."
+                    code: "status_move_not_allowed"
+                limitReached:
+                  summary: Project Backlog limit reached when moving a feature to Backlog
+                  value:
+                    type: "about:blank"
+                    title: "Conflict"
+                    status: 409
+                    detail: "This project has reached its limit of 200 active backlog ideas."
+                    code: "limit_reached"
+                    limitKey: "project.backlogIdeas"
+                    level: "project"
+                    kind: "active"
+                    limit: 200
+                    current: 200
                 reasonRequired:
                   $ref: '#/components/responses/Conflict/content/application~1problem+json/examples/reasonRequired'
                 releasedFeatureLocked:
@@ -15660,9 +15965,10 @@ paths:
       x-mcp-tool: list_tasks
       summary: List shared tasks in a project
       description: |
-        Returns a paged list of shared tasks (`private: false`, including both `normal` and `action` tasks unless filtered by `kind`) in the project (`spec-tasks.md` sections 1–4, 8, TR1–TR6).
+        Returns a paged list of shared tasks (`private: false`, including both `normal` and `action` tasks unless filtered by `kind`) in the project (`spec-tasks.md` sections 1–4, 8, TR1–TR6, TR11–TR13).
         - Private tasks are never returned here; use `GET .../tasks/private` to list the caller's own private tasks (TR6.2, TA-AC07).
-        - Supports filtering by `status` (repeatable, defaults to `open`), `assigneePersonId`, `linkedItemId`, `linkedKind` (`feature`, `featureGroup`, `release`, `dependency`), `overdue`, `blocking`, `kind` (`normal` | `action`), and `q`, grouping by `linkedItem`, and sorting by `dueDate` (default), `name`, `assignee`, or `createdAt`.
+        - Supports filtering by `status` (repeatable, defaults to `open`), `assigneePersonId`, `linkedItemId`, `linkedKind` (`feature`, `featureGroup`, `release`, `dependency`), `groupId` (task group ID), `overdue`, `blocking`, `kind` (`normal` | `action`), and `q`, grouping by `linkedItem` or `taskGroup`, and sorting by `dueDate` (default), `name`, `assignee`, or `createdAt`.
+        - When `groupBy=taskGroup`, each group entry in `groupCounts` carries its `taskGroup` summary.
         - Rows never repeat or go missing between pages when items change while scrolling (keyset paging).
         Roles: any member with view access to the project (or the `tasks` tab), or workspace admins.
       security:
@@ -15687,6 +15993,7 @@ paths:
         - $ref: '#/components/parameters/TaskAssigneePersonIdFilterQueryParameter'
         - $ref: '#/components/parameters/TaskLinkedItemIdFilterQueryParameter'
         - $ref: '#/components/parameters/TaskLinkedKindFilterQueryParameter'
+        - $ref: '#/components/parameters/TaskGroupIdFilterQueryParameter'
         - $ref: '#/components/parameters/TaskOverdueFilterQueryParameter'
         - $ref: '#/components/parameters/TaskBlockingFilterQueryParameter'
         - $ref: '#/components/parameters/TaskKindFilterQueryParameter'
@@ -15734,6 +16041,7 @@ paths:
         - **Blocking (`blocks: true`):** allowed only for Managers, Editors, and workspace admins on shared tasks linked to a `feature` (in the plan), `featureGroup`, or `release` with a `dueDate` (TR4, TA-AC04). Supports `?dryRun=true` to return a `ChangePreview` before saving (TR4.4).
         - **Assigning outside access (`FR-4.10`, `WS-AC20`):** assigning a person whose linked workspace member cannot see the project returns 409 `assignee_no_access` (with `canGrantAccess` indicating whether a Manager or admin could grant access right there) unless a Manager or admin sets `confirmOutsideAccess: true`.
         - **Limits (`FR-10.9`, section 5):** open tasks (shared and private) count toward the workspace open-tasks limit (`workspace.tasks.open` 200 active / `workspace.tasks.total` 1,000 total; 409 `limit_reached`). System action tasks never count and are never refused.
+        - **Task groups & Starts after (`TR12`, `TR13`):** 409 `task_group_nested` (group in a group), `task_group_mixed` (shared and private together, including Starts after), `task_circle` (names `circleCodes`), `limit_reached` (`workspace.task_group.tasks` 50 / `workspace.task.starts_after` 10), or `action_task_read_only` (action task in a group or Starts after).
         - **Notifications & live events:** sends an `item_assigned` notification when a shared task is assigned to another user (FR-6.13; when a system action task is created, the system sends `action_task_assigned` to its assignees and a `user` live event). Sends a `project` live event (D41).
         Roles: Managers, Editors, and workspace admins for shared tasks; anyone with project access (Viewers included) for their own private tasks.
       security:
@@ -16169,10 +16477,11 @@ paths:
       x-mcp-tool: update_task
       summary: Update a normal task
       description: |
-        Updates fields on a normal task (`name`, `notes`, `link`, `dueDate`, `assigneePersonId`, `linkedItem`, or `status` = `open` | `cancelled`; `spec-tasks.md` sections 1–4, TR3, TR4, TR6, FR-4.10, FR-6.13, D35).
+        Updates fields on a normal task (`name`, `notes`, `link`, `dueDate`, `assigneePersonId`, `linkedItem`, `needsAbout`, `groupId`, `startsAfterTaskIds`, `inOrder`, or `status` = `open` | `cancelled`; `spec-tasks.md` sections 1–4, TR3, TR4, TR6, TR12, TR13, FR-4.10, FR-6.13, D35).
         - Changing `dueDate` or `linkedItem` on a blocking task (`blocks: true`) takes `?dryRun=true` + `ApplyChangeRequest` (`basedOnVersion`, `decisions`) because it moves scheduled dates (TR4.4, TA-AC04, TA-AC05).
         - Assigning a person whose linked workspace member cannot see the project returns 409 `assignee_no_access` (with `canGrantAccess`) unless `confirmOutsideAccess: true` is set by a Manager or admin (FR-4.10, WS-AC20).
         - Sends an `item_assigned` notification when `assigneePersonId` changes to another user (FR-6.13) and a `project` live event (D41).
+        - **Task groups & Starts after (`TR12`, `TR13`):** 409 `task_group_nested`, `task_group_mixed`, `task_circle` (names `circleCodes`), `limit_reached` (`workspace.task_group.tasks` 50 / `workspace.task.starts_after` 10), or `action_task_read_only`.
         - Refused with 409 `action_task_read_only` if the task is a system action task (`kind: action`; TR5, TA-AC06).
         Roles: Managers, Editors, and workspace admins for shared tasks; the task creator (Viewers included) for their own private tasks (TA-AC08).
       security:
@@ -16455,6 +16764,7 @@ paths:
         Marks an open normal task `done` with a `completionDate` (defaults to today in the project's time zone; never in the future; `spec-tasks.md` sections 1–4, TR4.3, TR7, EN11, TA-AC01, TA-AC05, TA-AC08, TA-AC09).
         - **Work started (`TR7`, `TA-AC09`):** the first shared (`private: false`) task marked `done` counts as work started and moves a `planning` project to `inProgress` automatically. Private tasks never count.
         - **Automatic schedule move (`TR4.3`, `EN11`, `TA-AC05`):** if the task was blocking (`blocks: true`), the blocked item starts no earlier than the next working day after `completionDate`; dates are recalculated automatically without a preview and recorded in one audit entry.
+        - **Task groups (`TR12.1`):** when completing a task group that still has open child tasks, `finishGroupTasks: true` must be provided to finish them too; omitting it or sending `false` returns 409 `group_has_open_tasks` with `openTaskCount`.
         - Refused with 409 `action_task_read_only` on a system action task (action tasks close only via `POST .../answer`; TR5, TA-AC06).
         Roles: the task's assignee (Viewers included), Managers, Editors, or workspace admins (section 4, TA-AC08).
       security:
@@ -16596,8 +16906,9 @@ paths:
       x-mcp: destructive
       summary: Permanently delete a normal task
       description: |
-        Permanently deletes a normal task (`spec-tasks.md` section 6, P9, TR4, TR5, TA-AC06, D35).
+        Permanently deletes a normal task (`spec-tasks.md` section 6, P9, TR4, TR5, TR12.5, TA-AC06, D35).
         - If the task blocks an item (`blocks: true`), supports `?dryRun=true` + `ApplyChangeRequest` to preview the resulting date moves before deleting (section 6).
+        - **Task groups (`TR12.5`):** when deleting a task group that has child tasks, `groupTasks` (`delete` or `keep`) must be provided; omitting it returns 409 `group_has_tasks` with `taskCount`.
         - Refused with 409 `action_task_read_only` if the task is a system action task (`kind: action`; TR5, TA-AC06).
         Roles: Managers, Editors, and workspace admins for shared tasks; the task creator (Viewers included) for their own private tasks (TA-AC08).
       security:
@@ -16630,7 +16941,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ApplyChangeRequest'
+              $ref: '#/components/schemas/DeleteProjectTaskRequest'
       responses:
         '200':
           description: Task deleted or `ChangePreview` returned (`?dryRun=true`).
@@ -16641,6 +16952,303 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteProjectTaskOrPreviewResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/workspaces/{id}/projects/{projectId}/tasks/groups:
+    post:
+      tags:
+        - Tasks
+      operationId: createTaskGroup
+      x-mcp: allowed
+      summary: Create a task group with its child tasks in one call
+      description: |
+        Creates a task group and 0 to 50 child tasks atomically (all or nothing) with client-generated UUIDv7 IDs (`spec-tasks.md` TR12, TR13, D33, D35).
+        - Sending the same `id` again returns the existing task group (D33).
+        - Supports `?dryRun=true` + `ApplyChangeRequest` when `blocks: true` (TR4.4).
+        - Refused with 409 `task_group_nested`, `task_group_mixed`, `task_circle` (names `circleCodes`), `action_task_read_only`, `assignee_no_access`, or `limit_reached` (`workspace.task_group.tasks` 50, `workspace.task.starts_after` 10, `workspace.tasks.open`, `workspace.tasks.total`).
+        Roles: Managers, Editors, and workspace admins for shared groups; any member with project access (Viewers included) for private groups.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/ClientIdHeader'
+        - $ref: '#/components/parameters/ClientSeqHeader'
+        - name: id
+          in: path
+          required: true
+          description: Workspace ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: projectId
+          in: path
+          required: true
+          description: Project ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/DryRunQueryParameter'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskGroupRequest'
+      responses:
+        '200':
+          description: Existing task group returned on idempotent replay, or `ChangePreview` returned when `?dryRun=true`.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskGroupOrPreviewResponse'
+        '201':
+          description: Task group and its tasks created.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/workspaces/{id}/projects/{projectId}/tasks/{taskId}/group-order:
+    put:
+      tags:
+        - Tasks
+      operationId: reorderTaskGroup
+      x-mcp: allowed
+      summary: Reorder child tasks inside a task group
+      description: |
+        Replaces the display order of all child tasks inside a task group (`taskIds`, the whole list; `spec-tasks.md` TR12, TR13).
+        If `inOrder` is true, reordering updates implicit Starts-after edges and refuses cycles with 409 `task_circle` (names `circleCodes`).
+        Refused with 409 `action_task_read_only` on a system action task.
+        Roles: Managers, Editors, and workspace admins for shared groups; the creator (Viewers included) for private groups.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/ClientIdHeader'
+        - $ref: '#/components/parameters/ClientSeqHeader'
+        - name: id
+          in: path
+          required: true
+          description: Workspace ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: projectId
+          in: path
+          required: true
+          description: Project ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: taskId
+          in: path
+          required: true
+          description: Task group ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderTaskGroupRequest'
+      responses:
+        '200':
+          description: Task group order updated.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/workspaces/{id}/projects/{projectId}/tasks/{taskId}/use-again:
+    post:
+      tags:
+        - Tasks
+      operationId: useTaskGroupAgain
+      x-mcp: allowed
+      summary: Copy a task group to use again
+      description: |
+        Copies a task group with its child tasks, order, `inOrder`, checklist steps (all unticked), and `needsAbout`, with no due dates and no assignees (`spec-tasks.md` TR12.6, TA-AC17, D33).
+        Sending the same `id` again returns the already created copy (D33).
+        Refused with 409 `id_taken`, `action_task_read_only`, or `limit_reached` (`workspace.tasks.open`, `workspace.tasks.total`, `workspace.task_group.tasks`).
+        Roles: Managers, Editors, and workspace admins for shared groups; any member (Viewers included) for their own private groups.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/ClientIdHeader'
+        - $ref: '#/components/parameters/ClientSeqHeader'
+        - name: id
+          in: path
+          required: true
+          description: Workspace ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: projectId
+          in: path
+          required: true
+          description: Project ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: taskId
+          in: path
+          required: true
+          description: Source task group ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UseTaskGroupAgainRequest'
+      responses:
+        '200':
+          description: Existing copy returned on idempotent replay.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskGroupResponse'
+        '201':
+          description: Task group copy created.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskGroupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '426':
+          $ref: '#/components/responses/UpdateRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/workspaces/{id}/projects/{projectId}/tasks/{taskId}/steps/tick:
+    post:
+      tags:
+        - Tasks
+      operationId: tickTaskStep
+      x-mcp: allowed
+      summary: Tick or untick one checklist step in a task's notes
+      description: |
+        Toggles a single checklist line (`- [ ]` / `- [x]`) in the task's `notes` (`spec-tasks.md` TR11, TA-AC13, TA-AC14).
+        - Uses the same three fields (`line`, `lineText`, `checked`) and moved-line rules as `UpdateFeatureSpecRequest.tick`.
+        - If the line moved, finds it by exact text when that text appears exactly once; if its text changed or is ambiguous, returns 409 `step_changed`.
+        - Non-checklist line returns 422 `validation_error`.
+        - Ticking all steps does not finish the task. Each tick is recorded in the activity log.
+        - Refused with 409 `action_task_read_only` on a system action task.
+        Roles: the task's assignee (Viewers included) and everyone who may edit the task.
+      security:
+        - bearerAuthentication: []
+      parameters:
+        - $ref: '#/components/parameters/ClientHeader'
+        - $ref: '#/components/parameters/ClientIdHeader'
+        - $ref: '#/components/parameters/ClientSeqHeader'
+        - name: id
+          in: path
+          required: true
+          description: Workspace ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: projectId
+          in: path
+          required: true
+          description: Project ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - name: taskId
+          in: path
+          required: true
+          description: Task ID in UUIDv7 format.
+          schema:
+            $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TickTaskStepRequest'
+      responses:
+        '200':
+          description: Step toggled and updated task returned.
+          headers:
+            X-Update-Recommended:
+              $ref: '#/components/headers/X-Update-Recommended'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskItem'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -16814,6 +17422,13 @@ paths:
                     updatedOn: "2026-10-23"
                     allowedActions: []
                     version: 1
+                    needsAbout: null
+                    group: null
+                    groupPosition: null
+                    taskGroup: null
+                    steps: null
+                    startsAfter: []
+                    waitsFor: []
                 trackEndPastFinish:
                   summary: Answered trackEndPastFinish action task
                   value:
@@ -16862,6 +17477,13 @@ paths:
                     updatedOn: "2026-10-23"
                     allowedActions: []
                     version: 1
+                    needsAbout: null
+                    group: null
+                    groupPosition: null
+                    taskGroup: null
+                    steps: null
+                    startsAfter: []
+                    waitsFor: []
                 tickedTracksNotDone:
                   summary: Answered tickedTracksNotDone action task
                   value:
@@ -16910,6 +17532,13 @@ paths:
                     updatedOn: "2026-10-23"
                     allowedActions: []
                     version: 1
+                    needsAbout: null
+                    group: null
+                    groupPosition: null
+                    taskGroup: null
+                    steps: null
+                    startsAfter: []
+                    waitsFor: []
                 memberLeft:
                   summary: Answered memberLeft action task
                   value:
@@ -16958,6 +17587,13 @@ paths:
                     updatedOn: "2026-10-23"
                     allowedActions: []
                     version: 1
+                    needsAbout: null
+                    group: null
+                    groupPosition: null
+                    taskGroup: null
+                    steps: null
+                    startsAfter: []
+                    waitsFor: []
                 holidayChange:
                   summary: Answered holidayChange action task
                   value:
@@ -17002,6 +17638,13 @@ paths:
                     updatedOn: "2026-10-23"
                     allowedActions: []
                     version: 1
+                    needsAbout: null
+                    group: null
+                    groupPosition: null
+                    taskGroup: null
+                    steps: null
+                    startsAfter: []
+                    waitsFor: []
                 noManager:
                   summary: Answered noManager action task
                   value:
@@ -17043,6 +17686,13 @@ paths:
                     updatedOn: "2026-10-23"
                     allowedActions: []
                     version: 1
+                    needsAbout: null
+                    group: null
+                    groupPosition: null
+                    taskGroup: null
+                    steps: null
+                    startsAfter: []
+                    waitsFor: []
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -26569,9 +27219,12 @@ paths:
       tags:
         - Home
       operationId: getWorkspaceHome
+      deprecated: true
       x-mcp: allowed
       summary: Get workspace Home page payload
       description: |
+        **Deprecated:** use `getMyUpNext` (`GET /v1/me/up-next`) and `listMyHomeProjects` (`GET /v1/me/home-projects`). Behaviour is unchanged.
+
         Returns the workspace Home page (`spec-app-shell.md` FR-6.6, AS-AC05–AS-AC07, FR-4.8):
         - `needsYou`: at most 20 items (open action tasks assigned to the caller, Red health items in projects the caller manages, `codeSuggestion`, `codeMatch`, and `codeInstallApproved` items — all counted in `totalCount`), grouped by project, with `totalCount` and `hasMore`.
         - `myProjects`: projects the caller manages or has tracks assigned in (`health`, `targetEnd`, `expectedFinish`, `builtPercent`, `deliveredPercent`).
@@ -26666,6 +27319,13 @@ paths:
                               code: "MBA01"
                               name: "Mobile Banking App"
                             version: 1
+                            needsAbout: null
+                            group: null
+                            groupPosition: null
+                            taskGroup: null
+                            steps: null
+                            startsAfter: []
+                            waitsFor: []
                           redHealthReason: null
                           codeSuggestion: null
                           codeMatch: null
@@ -26712,9 +27372,12 @@ paths:
       tags:
         - Home
       operationId: listWorkspaceNeedsYou
+      deprecated: true
       x-mcp: allowed
       summary: List all Needs you items in the workspace (paged "Show all")
       description: |
+        **Deprecated:** use `getMyUpNext` (`GET /v1/me/up-next`). Behaviour is unchanged.
+
         Returns the paged list of all **Needs you** items (open action tasks assigned to the caller, Red health items in projects the caller manages, `codeSuggestion`, `codeMatch`, and `codeInstallApproved` items — all counted in `totalCount`; `spec-app-shell.md` FR-6.6, AS-AC05, AS-AC06).
         Roles: Any active workspace member (`FR-6.6`).
       security:
@@ -26800,6 +27463,13 @@ paths:
                         code: "MBA01"
                         name: "Mobile Banking App"
                       version: 1
+                      needsAbout: null
+                      group: null
+                      groupPosition: null
+                      taskGroup: null
+                      steps: null
+                      startsAfter: []
+                      waitsFor: []
                     redHealthReason: null
                     codeSuggestion: null
                     codeMatch: null
@@ -28140,6 +28810,7 @@ paths:
                     viewsAndReports: true
                     insights: true
                     codeMatch: true
+                    taskEstimate: true
                   monthlyCapCredits: 500
                 status:
                   working: true
@@ -28225,6 +28896,7 @@ paths:
                     viewsAndReports: true
                     insights: true
                     codeMatch: true
+                    taskEstimate: true
                   monthlyCapCredits: 1000
                 status:
                   working: true
@@ -34382,6 +35054,35 @@ components:
       schema:
         type: string
       example: "eyJvZmZzZXQiOjUwfQ"
+    UpNextWorkspaceIdQueryParameter:
+      name: workspaceId
+      in: query
+      description: Optional workspace ID in UUIDv7 format to restrict results to a single active workspace (`spec-app-shell.md` FR-10.9).
+      required: false
+      schema:
+        $ref: '#/components/schemas/Id'
+      example: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+    UpNextTimeZoneQueryParameter:
+      name: timeZone
+      in: query
+      description: Caller's IANA time zone used for today, this week, last start date, and Not today boundaries (`spec-app-shell.md` FR-10.2, FR-10.6). An unknown zone returns 422 `validation_error`.
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+      example: "Asia/Colombo"
+    UpNextLimitQueryParameter:
+      name: limit
+      in: query
+      description: Maximum number of items to return in a page. Default is 20, maximum is 200 (`spec-app-shell.md` FR-10.9).
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 20
+      example: 20
     UnreadOnlyQueryParameter:
       name: unreadOnly
       in: query
@@ -34841,14 +35542,23 @@ components:
     TaskGroupByQueryParameter:
       name: groupBy
       in: query
-      description: Optional grouping key for the task list (`linkedItem` or `none`; `spec-tasks.md` section 8).
+      description: Optional grouping key for the task list (`linkedItem`, `taskGroup`, or `none`; `spec-tasks.md` section 8, TR12).
       required: false
       schema:
         type: string
         enum:
           - linkedItem
+          - taskGroup
           - none
       example: "linkedItem"
+    TaskGroupIdFilterQueryParameter:
+      name: groupId
+      in: query
+      description: Filter tasks belonging to the specified task group ID (`spec-tasks.md` TR12).
+      required: false
+      schema:
+        $ref: '#/components/schemas/Id'
+      example: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660"
     TaskSortQueryParameter:
       name: sort
       in: query
@@ -35419,6 +36129,12 @@ components:
         - code_link_from_code
         - code_suggestion_closed
         - code_match_closed
+        - group_has_open_tasks
+        - group_has_tasks
+        - step_changed
+        - task_circle
+        - task_group_nested
+        - task_group_mixed
         - payload_too_large
         - internal_error
       example: "validation_error"
@@ -35503,6 +36219,26 @@ components:
           example: 6
         aiKeyTest:
           $ref: '#/components/schemas/AiKeyTestFailure'
+        openTaskCount:
+          type: integer
+          minimum: 1
+          description: Number of open child tasks in a task group when completing it is refused with 409 `group_has_open_tasks` (`spec-tasks.md` TR12.1).
+          example: 3
+        taskCount:
+          type: integer
+          minimum: 1
+          description: Total number of child tasks in a task group when deleting it is refused with 409 `group_has_tasks` (`spec-tasks.md` TR12.5).
+          example: 4
+        circleCodes:
+          type: array
+          description: Ordered task display codes forming the cycle when refused with 409 `task_circle` (`spec-tasks.md` TR13.3, TA-AC16).
+          items:
+            type: string
+          example:
+            - "T-12"
+            - "T-14"
+            - "T-15"
+            - "T-12"
     FieldError:
       type: object
       required:
@@ -37723,7 +38459,7 @@ components:
         needsYouCount:
           type: integer
           minimum: 0
-          description: Badge count of items needing the caller's attention in this workspace (open action tasks assigned to the caller plus Red health items in projects the caller manages; read from the per-user workspace summary row, `architecture-backend.md` section 7.1a, `FR-6.3`, `C21`).
+          description: Badge count of items that are critical today for the caller in this workspace (late items, answers something waits for, or items whose last day to start is today or before; `spec-app-shell.md` FR-6.1, FR-10.10).
           example: 0
         version:
           type: integer
@@ -38726,6 +39462,7 @@ components:
         - pinnedItemsLimit
         - recentItemsLimit
         - needsYouLimit
+        - upNextLargeCards
         - projectsGroupsClosedAbove
         - liveUpdatePingSeconds
         - aiEnabled
@@ -38748,6 +39485,12 @@ components:
           type: integer
           description: Maximum number of "Needs you" items shown on Home before "Show all" (FR-6.6, FR-11.4).
           example: 20
+        upNextLargeCards:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: How many items at the top of Up next may be large (FR-10.5).
+          example: 3
         projectsGroupsClosedAbove:
           type: integer
           description: Project count threshold above which program groups on the Projects page start closed by default (FR-6.7, FR-11.4).
@@ -38818,6 +39561,7 @@ components:
         pinnedItemsLimit: 10
         recentItemsLimit: 5
         needsYouLimit: 20
+        upNextLargeCards: 3
         projectsGroupsClosedAbove: 20
         liveUpdatePingSeconds: 70
         aiEnabled: true
@@ -45306,7 +46050,7 @@ components:
           description: Day the item was last updated, in the project's time zone; read-only (P19).
         allowedActions:
           type: array
-          description: Actions the caller may take on this feature (`edit`, `changeStatus`, `releaseStatusPin`, `pinStart`, `releaseStartPin`, `addToPlan`, `drop`, `restore`, `setGroup`, `setRelease`, `setModules`, `convertToGroup`, `delete`; D38).
+          description: Actions the caller may take on this feature (`edit`, `changeStatus`, `releaseStatusPin`, `pinStart`, `releaseStartPin`, `addToPlan`, `moveToBacklog`, `drop`, `restore`, `setGroup`, `setRelease`, `setModules`, `convertToGroup`, `delete`; D38). `moveToBacklog` is blocked when work has started (`"Work has started on this feature. Drop it instead."`, `status_move_not_allowed`), when the Backlog is full (`limit_reached`), when the feature's release is `released` (`released_feature_locked`), or when the project is archived or read-only.
           items:
             $ref: '#/components/schemas/AllowedAction'
         version:
@@ -46348,7 +47092,8 @@ components:
         - $ref: '#/components/schemas/ApplyChangeRequest'
         - type: object
           description: |
-            Request body for changing a feature's status by hand (`spec-features.md` section 2, FS2, FS4, FS6, FS9, FS12, C37, D35). Setting a status by hand pins it (`statusPinned: true`) until released via `POST .../status-pin/release` (FS2).
+            Request body for changing a feature's status by hand (`spec-features.md` section 2, FS2, FS4, FS6, FS9, FS12, FS14, C37, D35). Setting a status by hand pins it (`statusPinned: true`) until released via `POST .../status-pin/release` (FS2), except when moving to `backlog`, which clears pins and leaves `statusPinned: false` (FS14).
+            - Moving to `backlog` is allowed when the feature is `waiting` or `ready` (hand-pinned status counts as shown), has no `actualStart`, and each track is `notStarted` or `notApplicable`; refused with 409 `status_move_not_allowed` (`"Work has started on this feature. Drop it instead."`), 409 `limit_reached` (Backlog full: 200 active, 1,000 total), 409 `released_feature_locked` (its release is `released`), or 409 `project_archived` / `project_read_only` (FS14).
             - Moving to `done` accepts optional `completionDate` (defaults to today in the project's time zone; never before start or in the future, FE-AC09) and `tracks` = `finish` | `keep` when tracks are unfinished (FS4, FS9, FE-AC06).
             - Reopening from `done` requires a non-empty `reason` (`reason_required`), is refused with 409 `released_feature_locked` if the feature's release is `released` (FS6, RE-AC10), and accepts `reopenTracks[]` specifying which tracks move back from `done` (FS6, C37).
             - Moving to `dropped` requires a non-empty `reason` (FS5, FE-AC07).
@@ -46770,7 +47515,7 @@ components:
         - type: object
           description: |
             Bulk request to change the status of multiple features (`POST .../features/bulk/status`; `spec-features.md` FS12, FS13, FE-AC13, `spec-principles.md` P4a, PP-AC07, D35).
-            Uses the same transition rules as `ChangeFeatureStatusRequest`, except reopening `done` features is skipped per item (`reopen_one_by_one`) and Backlog items are skipped (`backlog_item`).
+            Uses the same transition rules as `ChangeFeatureStatusRequest`, except reopening `done` features is skipped per item (`reopen_one_by_one`), Backlog items are skipped (`backlog_item`), and `to: backlog` is skipped for each item with `status_move_not_allowed` (FS14).
           required:
             - featureIds
             - to
@@ -47910,6 +48655,94 @@ components:
         - normal
         - action
       example: "normal"
+    TaskNeedsAbout:
+      type: string
+      description: Estimated duration (working time and waiting together), used only for ordering on Home; moves no date (`spec-tasks.md` section 1, TA-AC19).
+      enum:
+        - min5
+        - min15
+        - min30
+        - hour1
+        - hour2
+        - hour4
+        - day1
+        - day2
+        - day3
+        - week1
+        - week2
+        - week3
+        - week4
+      example: "hour2"
+    TaskGroupSummary:
+      type: object
+      description: Summary of a task group's ordering mode and child task counts (`spec-tasks.md` TR12, TR13).
+      required:
+        - inOrder
+        - total
+        - done
+      properties:
+        inOrder:
+          type: boolean
+          description: When true, each child task starts after the one before it (`TR13`).
+          example: true
+        total:
+          type: integer
+          minimum: 0
+          description: Total number of tasks inside this group.
+          example: 4
+        done:
+          type: integer
+          minimum: 0
+          description: Number of tasks inside this group that are finished (`done` or `cancelled`).
+          example: 2
+      example:
+        inOrder: true
+        total: 4
+        done: 2
+    TaskStepsSummary:
+      type: object
+      description: Summary of checklist to-dos inside a task's notes (`spec-tasks.md` TR11).
+      required:
+        - total
+        - done
+      properties:
+        total:
+          type: integer
+          minimum: 1
+          description: Total number of checklist lines in the task's notes.
+          example: 6
+        done:
+          type: integer
+          minimum: 0
+          description: Number of ticked checklist lines in the task's notes.
+          example: 2
+      example:
+        total: 6
+        done: 2
+    TaskDependencyRef:
+      type: object
+      description: Compact reference to a task referenced by `startsAfter` or `waitsFor` (`spec-tasks.md` TR13).
+      required:
+        - id
+        - code
+        - name
+        - status
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        code:
+          type: string
+          example: "T-11"
+        name:
+          type: string
+          example: "Prepare staging credentials"
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+      example:
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a669"
+        code: "T-11"
+        name: "Prepare staging credentials"
+        status: "open"
     TaskStatus:
       type: string
       description: |
@@ -48117,6 +48950,13 @@ components:
         - updatedOn
         - allowedActions
         - version
+        - needsAbout
+        - group
+        - groupPosition
+        - taskGroup
+        - steps
+        - startsAfter
+        - waitsFor
       properties:
         id:
           $ref: '#/components/schemas/Id'
@@ -48229,7 +49069,7 @@ components:
           description: Day the item was last updated, in the project's time zone; read-only (P19).
         allowedActions:
           type: array
-          description: Actions the caller may take on this task (`edit`, `setBlocks`, `makePrivate`, `makeShared`, `done`, `reopen`, `delete`, `answer`; D38).
+          description: Actions the caller may take on this task (`edit`, `setBlocks`, `makePrivate`, `makeShared`, `done`, `reopen`, `delete`, `answer`, `tickStep`, `editGroup`, `useAgain`; D38).
           items:
             $ref: '#/components/schemas/AllowedAction'
         version:
@@ -48239,6 +49079,44 @@ components:
           readOnly: true
           description: Goes up by 1 on every saved change of this item (architecture-backend 9.1).
           example: 1
+        needsAbout:
+          oneOf:
+            - $ref: '#/components/schemas/TaskNeedsAbout'
+            - type: "null"
+          description: Working time and waiting together, only for the order on Home; moves no date (`spec-tasks.md` section 1, TA-AC19).
+        group:
+          oneOf:
+            - $ref: '#/components/schemas/ItemReference'
+            - type: "null"
+          description: "Reference to the task group this task belongs to (`kind: task`), or null (`TR12`)."
+        groupPosition:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          description: 1-based place of this task inside its task group, or null (`TR12`).
+          example: null
+        taskGroup:
+          oneOf:
+            - $ref: '#/components/schemas/TaskGroupSummary'
+            - type: "null"
+          description: Group summary for a task that holds child tasks, or null for a standalone task (`TR12`).
+        steps:
+          oneOf:
+            - $ref: '#/components/schemas/TaskStepsSummary'
+            - type: "null"
+          description: Checklist step counts extracted from `notes`, or null when `notes` has no to-dos (`TR11`).
+        startsAfter:
+          type: array
+          maxItems: 10
+          description: Tasks this task explicitly starts after (at most 10; `TR13`).
+          items:
+            $ref: '#/components/schemas/TaskDependencyRef'
+        waitsFor:
+          type: array
+          description: Open tasks currently holding this task back, including through its group and `inOrder`. Empty when it can start (`TR13`).
+          items:
+            $ref: '#/components/schemas/TaskDependencyRef'
       example:
         id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
         code: "T-12"
@@ -48298,6 +49176,13 @@ components:
             reasonCode: null
             reason: null
         version: 1
+        needsAbout: null
+        group: null
+        groupPosition: null
+        taskGroup: null
+        steps: null
+        startsAfter: []
+        waitsFor: []
     TaskListResponse:
       allOf:
         - $ref: '#/components/schemas/PagedResponse'
@@ -48313,9 +49198,9 @@ components:
                 $ref: '#/components/schemas/TaskItem'
             groupCounts:
               type: array
-              description: Counts for the group headers, not only the loaded page. Empty when not grouped. When `q` is sent, counts are matching rows only; groups with no match are left out.
+              description: Counts for the group headers, not only the loaded page. Empty when not grouped. When `q` is sent, counts are matching rows only; groups with no match are left out. When `groupBy=taskGroup`, each group bucket carries its `taskGroup` summary.
               items:
-                $ref: '#/components/schemas/GroupCountItem'
+                $ref: '#/components/schemas/TaskGroupCountItem'
             matchCount:
               type: integer
               minimum: 0
@@ -48378,6 +49263,13 @@ components:
                 reasonCode: null
                 reason: null
             version: 1
+            needsAbout: null
+            group: null
+            groupPosition: null
+            taskGroup: null
+            steps: null
+            startsAfter: []
+            waitsFor: []
         groupCounts: []
         nextCursor: null
         hasMore: false
@@ -48444,6 +49336,25 @@ components:
               type: boolean
               default: false
               description: Set to true by a project Manager or workspace admin to confirm assigning a person whose linked member cannot see the project (FR-4.10, WS-AC20).
+            needsAbout:
+              oneOf:
+                - $ref: '#/components/schemas/TaskNeedsAbout'
+                - type: "null"
+              description: Working time and waiting together, only for the order on Home; moves no date. Null leaves it unset (`spec-tasks.md` section 1, TA-AC19).
+            groupId:
+              oneOf:
+                - $ref: '#/components/schemas/Id'
+                - type: "null"
+              description: Optional task group ID to place the new task in (`TR12`). Null leaves it ungrouped.
+            startsAfterTaskIds:
+              oneOf:
+                - type: array
+                  maxItems: 10
+                  uniqueItems: true
+                  items:
+                    $ref: '#/components/schemas/Id'
+                - type: "null"
+              description: Complete list of task IDs this task starts after (at most 10; `TR13`). Null or empty leaves it empty.
       example:
         id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
         name: "Provision production Apple Sign In service ID"
@@ -48511,6 +49422,28 @@ components:
               type: boolean
               default: false
               description: Set to true by a project Manager or workspace admin to confirm assigning a person whose linked member cannot see the project (FR-4.10, WS-AC20).
+            needsAbout:
+              oneOf:
+                - $ref: '#/components/schemas/TaskNeedsAbout'
+                - type: "null"
+              description: Updated duration estimate, or null to clear (`spec-tasks.md` section 1, TA-AC19).
+            groupId:
+              oneOf:
+                - $ref: '#/components/schemas/Id'
+                - type: "null"
+              description: Move the task into this task group, or null to remove it from its group (`TR12`).
+            startsAfterTaskIds:
+              oneOf:
+                - type: array
+                  maxItems: 10
+                  uniqueItems: true
+                  items:
+                    $ref: '#/components/schemas/Id'
+                - type: "null"
+              description: Replacement list of all task IDs this task starts after (always the whole list, at most 10; null or empty clears it; `TR13`).
+            inOrder:
+              type: boolean
+              description: On a task group, whether each child task starts after the one before it (`TR13`).
       example:
         dueDate: "2026-10-09"
         basedOnVersion: 7
@@ -48536,7 +49469,7 @@ components:
         decisions: []
     CompleteProjectTaskRequest:
       type: object
-      description: Request body to mark a normal task `done` (`spec-tasks.md` sections 1–3, TR4.3, TR7, TA-AC01, TA-AC09).
+      description: Request body to mark a normal task `done` (`spec-tasks.md` sections 1–3, TR4.3, TR7, TR12.1, TA-AC01, TA-AC09).
       properties:
         completionDate:
           oneOf:
@@ -48544,6 +49477,10 @@ components:
             - type: "null"
           description: Completion date (defaults to today in the project's time zone; never in the future; TA-AC01).
           example: "2026-10-08"
+        finishGroupTasks:
+          type: boolean
+          description: When completing a task group that has open child tasks, `true` finishes them too. Omitting this or sending `false` on a group with open tasks returns 409 `group_has_open_tasks` with `openTaskCount` (`TR12.1`).
+          example: true
       example:
         completionDate: "2026-10-08"
     TaskItemOrPreviewResponse:
@@ -48651,6 +49588,395 @@ components:
       oneOf:
         - $ref: '#/components/schemas/DeleteProjectTaskResponse'
         - $ref: '#/components/schemas/ChangePreview'
+    TaskGroupCountItem:
+      allOf:
+        - $ref: '#/components/schemas/GroupCountItem'
+        - type: object
+          properties:
+            taskGroup:
+              oneOf:
+                - $ref: '#/components/schemas/TaskGroupSummary'
+                - type: "null"
+              description: Task group summary when `groupBy=taskGroup` and this bucket is a task group, or null otherwise (`spec-tasks.md` TR12).
+            group:
+              oneOf:
+                - $ref: '#/components/schemas/TaskDependencyRef'
+                - type: "null"
+              description: Task group reference (`id`, `code`, `name`, `status`) when `groupBy=taskGroup` and this bucket is a task group, or null otherwise (`spec-tasks.md` TR12).
+      example:
+        groupKey: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660"
+        count: 4
+        taskGroup:
+          inOrder: true
+          total: 4
+          done: 2
+        group:
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660"
+          code: "T-10"
+          name: "Release launch checklist"
+          status: "open"
+    DeleteProjectTaskRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyChangeRequest'
+        - type: object
+          description: Request body to permanently delete a normal task or task group (`spec-tasks.md` section 6, TR12.5, D35).
+          properties:
+            groupTasks:
+              type: string
+              enum:
+                - delete
+                - keep
+              description: When deleting a task group that has child tasks, `delete` deletes them too and `keep` keeps them ungrouped. Omitting this on a group with tasks returns 409 `group_has_tasks` with `taskCount` (`TR12.5`).
+              example: "keep"
+      example:
+        groupTasks: "keep"
+        basedOnVersion: 7
+        decisions: []
+    TaskGroupChildInput:
+      type: object
+      description: Child task created together with its task group in `createTaskGroup` (`spec-tasks.md` TR12, D33).
+      required:
+        - id
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+          description: Client-generated UUIDv7 identifier (D33).
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: "Configure redirect URLs"
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 10000
+          example: "- [ ] Add production callback\n- [ ] Add staging callback"
+        dueDate:
+          oneOf:
+            - $ref: '#/components/schemas/CalendarDate'
+            - type: "null"
+        assigneePersonId:
+          oneOf:
+            - $ref: '#/components/schemas/Id'
+            - type: "null"
+        needsAbout:
+          oneOf:
+            - $ref: '#/components/schemas/TaskNeedsAbout'
+            - type: "null"
+      example:
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671"
+        name: "Configure redirect URLs"
+        notes: "- [ ] Add production callback\n- [ ] Add staging callback"
+        dueDate: "2026-10-08"
+        assigneePersonId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950"
+        needsAbout: "min30"
+    CreateTaskGroupRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyChangeRequest'
+        - type: object
+          description: Creates a task group together with 0 to 50 child tasks in one all-or-nothing request (`spec-tasks.md` TR12, TR13, D33, D35).
+          required:
+            - id
+            - name
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+              description: Client-generated UUIDv7 identifier for the group task (D33).
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+              example: "Release Apple Sign In"
+            notes:
+              type:
+                - string
+                - "null"
+              maxLength: 10000
+            link:
+              oneOf:
+                - $ref: '#/components/schemas/FeatureWebLink'
+                - type: "null"
+            dueDate:
+              oneOf:
+                - $ref: '#/components/schemas/CalendarDate'
+                - type: "null"
+            assigneePersonId:
+              oneOf:
+                - $ref: '#/components/schemas/Id'
+                - type: "null"
+            linkedItem:
+              oneOf:
+                - $ref: '#/components/schemas/TaskLinkedItemInput'
+                - type: "null"
+            blocks:
+              type: boolean
+              default: false
+            private:
+              type: boolean
+              default: false
+            confirmOutsideAccess:
+              type: boolean
+              default: false
+            needsAbout:
+              oneOf:
+                - $ref: '#/components/schemas/TaskNeedsAbout'
+                - type: "null"
+            startsAfterTaskIds:
+              oneOf:
+                - type: array
+                  maxItems: 10
+                  uniqueItems: true
+                  items:
+                    $ref: '#/components/schemas/Id'
+                - type: "null"
+              description: Complete list of task IDs this group starts after (at most 10; `TR13`).
+            inOrder:
+              type: boolean
+              default: false
+              description: When true, each child task starts after the one before it (`TR13`).
+            tasks:
+              type: array
+              minItems: 0
+              maxItems: 50
+              default: []
+              description: Child tasks to create inside the group in display order (0 to 50; `TR12`).
+              items:
+                $ref: '#/components/schemas/TaskGroupChildInput'
+      example:
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660"
+        name: "Release Apple Sign In"
+        notes: null
+        link: null
+        dueDate: "2026-10-12"
+        assigneePersonId: null
+        linkedItem:
+          kind: "feature"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a601"
+        blocks: false
+        private: false
+        confirmOutsideAccess: false
+        needsAbout: null
+        startsAfterTaskIds: []
+        inOrder: true
+        tasks:
+          - id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671"
+            name: "Configure redirect URLs"
+            notes: "- [ ] Add production callback\n- [ ] Add staging callback"
+            dueDate: "2026-10-08"
+            assigneePersonId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950"
+            needsAbout: "min30"
+    TaskGroupResponse:
+      type: object
+      description: A task group together with its ordered child tasks (`spec-tasks.md` TR12).
+      required:
+        - group
+        - tasks
+      properties:
+        group:
+          $ref: '#/components/schemas/TaskItem'
+        tasks:
+          type: array
+          description: Child tasks in display order.
+          items:
+            $ref: '#/components/schemas/TaskItem'
+      example:
+        group:
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660"
+          code: "T-30"
+          kind: "normal"
+          name: "Release Apple Sign In"
+          notes: null
+          link: null
+          dueDate: "2026-10-12"
+          assignee: null
+          linkedItem:
+            kind: "feature"
+            id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a601"
+            code: "F-12"
+            name: "Apple Sign In"
+          blocks: false
+          private: false
+          createdBy:
+            userId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+            displayName: "Alex Morgan"
+          status: "open"
+          completionDate: null
+          overdueWorkingDays: 0
+          canGrantAssigneeAccess: false
+          actionKind: null
+          requestText: null
+          assigneeUsers: []
+          choices: []
+          answer: null
+          autoAnswerAt: null
+          createdOn: "2026-10-01"
+          updatedOn: "2026-10-01"
+          allowedActions:
+            - action: "edit"
+              allowed: true
+              reasonCode: null
+              reason: null
+            - action: "editGroup"
+              allowed: true
+              reasonCode: null
+              reason: null
+            - action: "useAgain"
+              allowed: true
+              reasonCode: null
+              reason: null
+            - action: "done"
+              allowed: true
+              reasonCode: null
+              reason: null
+            - action: "delete"
+              allowed: true
+              reasonCode: null
+              reason: null
+          version: 1
+          needsAbout: null
+          group: null
+          groupPosition: null
+          taskGroup:
+            inOrder: true
+            total: 1
+            done: 0
+          steps: null
+          startsAfter: []
+          waitsFor: []
+        tasks:
+          - id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671"
+            code: "T-31"
+            kind: "normal"
+            name: "Configure redirect URLs"
+            notes: "- [ ] Add production callback\n- [ ] Add staging callback"
+            link: null
+            dueDate: "2026-10-08"
+            assignee:
+              kind: "person"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950"
+              code: null
+              name: "Priya Nair"
+            linkedItem: null
+            blocks: false
+            private: false
+            createdBy:
+              userId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+              displayName: "Alex Morgan"
+            status: "open"
+            completionDate: null
+            overdueWorkingDays: 0
+            canGrantAssigneeAccess: false
+            actionKind: null
+            requestText: null
+            assigneeUsers: []
+            choices: []
+            answer: null
+            autoAnswerAt: null
+            createdOn: "2026-10-01"
+            updatedOn: "2026-10-01"
+            allowedActions:
+              - action: "edit"
+                allowed: true
+                reasonCode: null
+                reason: null
+              - action: "tickStep"
+                allowed: true
+                reasonCode: null
+                reason: null
+              - action: "done"
+                allowed: true
+                reasonCode: null
+                reason: null
+              - action: "delete"
+                allowed: true
+                reasonCode: null
+                reason: null
+            version: 1
+            needsAbout: "min30"
+            group:
+              kind: "task"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660"
+              code: "T-30"
+              name: "Release Apple Sign In"
+            groupPosition: 1
+            taskGroup: null
+            steps:
+              total: 2
+              done: 0
+            startsAfter: []
+            waitsFor: []
+    TaskGroupOrPreviewResponse:
+      description: Returns `TaskGroupResponse` when created (`dryRun=false`), or `ChangePreview` when previewing (`?dryRun=true`; D35).
+      oneOf:
+        - $ref: '#/components/schemas/TaskGroupResponse'
+        - $ref: '#/components/schemas/ChangePreview'
+    ReorderTaskGroupRequest:
+      type: object
+      description: Request body to reorder all child tasks inside a task group (`PUT .../tasks/{taskId}/group-order`; `spec-tasks.md` TR12, TR13).
+      required:
+        - taskIds
+      properties:
+        taskIds:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          description: Complete ordered list of child task IDs in their new display order.
+          items:
+            $ref: '#/components/schemas/Id'
+      example:
+        taskIds:
+          - "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671"
+          - "01923f6e-5c42-7a1a-96e5-4d2c8fb6a672"
+    UseTaskGroupAgainRequest:
+      type: object
+      description: Request body to duplicate a task group with its tasks, order, `inOrder`, steps (unticked), and `needsAbout`, clearing dates and assignees (`spec-tasks.md` TR12.6, TA-AC17, D33).
+      required:
+        - id
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+          description: Client-generated UUIDv7 identifier for the new task group (D33).
+        name:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 200
+          description: Optional name for the copied group (defaults to the source group's name).
+          example: "Release Passkeys"
+      example:
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a690"
+        name: "Release Passkeys"
+    TickTaskStepRequest:
+      type: object
+      description: |
+        Toggle a single checklist line (`- [ ]` / `- [x]`) in a task's `notes` (`spec-tasks.md` TR11, TA-AC13, TA-AC14).
+        Uses the same three fields and moved-line rules as `UpdateFeatureSpecRequest.tick`: only valid on a checklist line (otherwise 422 `validation_error`). If the line moved, finds it by exact text when that text appears exactly once; otherwise returns 409 `step_changed`.
+      required:
+        - line
+        - lineText
+        - checked
+      properties:
+        line:
+          type: integer
+          minimum: 1
+          description: 1-based line number in `notes`.
+          example: 1
+        lineText:
+          type: string
+          description: That line's full text as the client sees it.
+          example: "- [ ] Add production callback"
+        checked:
+          type: boolean
+          description: Target checked state (`true` for `- [x]`, `false` for `- [ ]`).
+          example: true
+      example:
+        line: 1
+        lineText: "- [ ] Add production callback"
+        checked: true
     AnswerActionTaskRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyChangeRequest'
@@ -48744,6 +50070,13 @@ components:
           code: "MBA01"
           name: "Mobile Banking App"
         version: 1
+        needsAbout: null
+        group: null
+        groupPosition: null
+        taskGroup: null
+        steps: null
+        startsAfter: []
+        waitsFor: []
     WorkspaceActionTaskListResponse:
       allOf:
         - $ref: '#/components/schemas/PagedResponse'
@@ -48808,6 +50141,13 @@ components:
               code: "MBA01"
               name: "Mobile Banking App"
             version: 1
+            needsAbout: null
+            group: null
+            groupPosition: null
+            taskGroup: null
+            steps: null
+            startsAfter: []
+            waitsFor: []
         nextCursor: null
         hasMore: false
     ReleaseStatus:
@@ -57738,6 +59078,13 @@ components:
             code: "MBA01"
             name: "Mobile Banking App"
           version: 1
+          needsAbout: null
+          group: null
+          groupPosition: null
+          taskGroup: null
+          steps: null
+          startsAfter: []
+          waitsFor: []
         redHealthReason: null
         codeSuggestion: null
         codeMatch: null
@@ -57821,6 +59168,13 @@ components:
                 code: "MBA01"
                 name: "Mobile Banking App"
               version: 1
+              needsAbout: null
+              group: null
+              groupPosition: null
+              taskGroup: null
+              steps: null
+              startsAfter: []
+              waitsFor: []
             redHealthReason: null
             codeSuggestion: null
             codeMatch: null
@@ -57918,6 +59272,13 @@ components:
                     code: "MBA01"
                     name: "Mobile Banking App"
                   version: 1
+                  needsAbout: null
+                  group: null
+                  groupPosition: null
+                  taskGroup: null
+                  steps: null
+                  startsAfter: []
+                  waitsFor: []
                 redHealthReason: null
                 codeSuggestion: null
                 codeMatch: null
@@ -58111,6 +59472,13 @@ components:
                       code: "MBA01"
                       name: "Mobile Banking App"
                     version: 1
+                    needsAbout: null
+                    group: null
+                    groupPosition: null
+                    taskGroup: null
+                    steps: null
+                    startsAfter: []
+                    waitsFor: []
                   redHealthReason: null
                   codeSuggestion: null
                   codeMatch: null
@@ -58216,6 +59584,13 @@ components:
                 code: "MBA01"
                 name: "Mobile Banking App"
               version: 1
+              needsAbout: null
+              group: null
+              groupPosition: null
+              taskGroup: null
+              steps: null
+              startsAfter: []
+              waitsFor: []
             redHealthReason: null
             codeSuggestion: null
             codeMatch: null
@@ -58223,6 +59598,746 @@ components:
             occurredAt: "2026-10-23T10:00:00Z"
         nextCursor: null
         hasMore: false
+    UpNextItemKind:
+      type: string
+      description: Kind of entry in Up next (`spec-app-shell.md` FR-10.1).
+      enum:
+        - task
+        - track
+        - answer
+        - dependency
+      example: "task"
+    UpNextRule:
+      type: string
+      description: The five ordering places of Up next (`spec-app-shell.md` FR-10.3).
+      enum:
+        - putFirst
+        - lateAndHolding
+        - answerHolding
+        - byDay
+        - noDate
+      example: "byDay"
+    UpNextCritical:
+      type: string
+      description: Tells the app which rows may be shown large (`spec-app-shell.md` FR-10.5).
+      enum:
+        - today
+        - thisWeek
+      example: "today"
+    UpNextStepsSummary:
+      type: object
+      description: Checklist progress on an Up next task, including the next open step text (`spec-tasks.md` TR11).
+      required:
+        - total
+        - done
+        - next
+      properties:
+        total:
+          type: integer
+          minimum: 1
+          example: 6
+        done:
+          type: integer
+          minimum: 0
+          example: 2
+        next:
+          type:
+            - string
+            - "null"
+          description: Text of the next open step, or null when every step is ticked.
+          example: "Add staging callback"
+      example:
+        total: 6
+        done: 2
+        next: "Add staging callback"
+    UpNextWaitsForItem:
+      type: object
+      description: Open item holding back a Waiting for entry (`spec-app-shell.md` FR-6.6).
+      required:
+        - item
+        - person
+        - dueDate
+      properties:
+        item:
+          $ref: '#/components/schemas/ItemReference'
+        person:
+          oneOf:
+            - $ref: '#/components/schemas/ItemReference'
+            - type: "null"
+        dueDate:
+          oneOf:
+            - $ref: '#/components/schemas/CalendarDate'
+            - type: "null"
+      example:
+        item:
+          kind: "task"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a669"
+          code: "T-11"
+          name: "Prepare staging credentials"
+        person:
+          kind: "person"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950"
+          code: null
+          name: "Priya Nair"
+        dueDate: "2026-10-08"
+    UpNextTaskDetails:
+      type: object
+      description: Compact task metadata on an `UpNextItem`. Intentionally omits `notes`; the panel loads the task.
+      required:
+        - id
+        - private
+        - group
+        - version
+        - allowedActions
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        private:
+          type: boolean
+          example: false
+        group:
+          oneOf:
+            - $ref: '#/components/schemas/ItemReference'
+            - type: "null"
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          readOnly: true
+          example: 1
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedAction'
+      example:
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+        private: false
+        group: null
+        version: 1
+        allowedActions:
+          - action: "done"
+            allowed: true
+            reasonCode: null
+            reason: null
+    UpNextTrackDetails:
+      type: object
+      description: Pipeline track metadata on an `UpNextItem` (`spec-app-shell.md` FR-10.1).
+      required:
+        - item
+        - trackId
+        - name
+        - level
+        - label
+        - nextLevel
+        - nextLabel
+        - version
+        - allowedActions
+      properties:
+        item:
+          $ref: '#/components/schemas/ItemReference'
+          description: Feature or release owning this track row.
+        trackId:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+          example: "Backend Dev"
+        level:
+          $ref: '#/components/schemas/TrackLevel'
+        label:
+          type: string
+          example: "In Progress"
+        nextLevel:
+          oneOf:
+            - $ref: '#/components/schemas/TrackLevel'
+            - type: "null"
+        nextLabel:
+          type:
+            - string
+            - "null"
+          example: "In Review"
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          readOnly: true
+          example: 1
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedAction'
+      example:
+        item:
+          kind: "feature"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a601"
+          code: "F-12"
+          name: "Apple Sign In"
+        trackId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a981"
+        name: "Backend Dev"
+        level: "inProgress"
+        label: "In Progress"
+        nextLevel: "inReview"
+        nextLabel: "In Review"
+        version: 1
+        allowedActions:
+          - action: "editProgress"
+            allowed: true
+            reasonCode: null
+            reason: null
+    UpNextDependencyDetails:
+      type: object
+      description: External dependency metadata on an `UpNextItem` (`spec-app-shell.md` FR-10.1).
+      required:
+        - id
+        - version
+        - allowedActions
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          readOnly: true
+          example: 1
+        allowedActions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedAction'
+      example:
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a650"
+        version: 1
+        allowedActions:
+          - action: "chase"
+            allowed: true
+            reasonCode: null
+            reason: null
+          - action: "resolve"
+            allowed: true
+            reasonCode: null
+            reason: null
+    UpNextItem:
+      type: object
+      description: Single entry in the caller's cross-workspace Up next or Waiting for list (`spec-app-shell.md` FR-6.6, FR-10).
+      required:
+        - kind
+        - id
+        - workspace
+        - project
+        - code
+        - title
+        - rule
+        - reason
+        - late
+        - critical
+        - lastStartDate
+        - dueDate
+        - holdsCount
+        - needsAbout
+        - needsAboutEstimate
+        - steps
+        - waitsFor
+        - task
+        - track
+        - dependency
+        - answer
+      properties:
+        kind:
+          $ref: '#/components/schemas/UpNextItemKind'
+        id:
+          type: string
+          description: Stable identifier (for a track, the ID of its row).
+          example: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+        workspace:
+          $ref: '#/components/schemas/ItemReference'
+        project:
+          oneOf:
+            - $ref: '#/components/schemas/ItemReference'
+            - type: "null"
+        code:
+          type:
+            - string
+            - "null"
+          example: "T-12"
+        title:
+          type: string
+          example: "Provision production Apple Sign In service ID"
+        rule:
+          $ref: '#/components/schemas/UpNextRule'
+        reason:
+          type: string
+          description: One English line made by the server explaining why this item stands here (`FR-10.4`).
+          example: "Last day to start is today."
+        late:
+          type: boolean
+          example: false
+        critical:
+          oneOf:
+            - $ref: '#/components/schemas/UpNextCritical'
+            - type: "null"
+        lastStartDate:
+          oneOf:
+            - $ref: '#/components/schemas/CalendarDate'
+            - type: "null"
+        dueDate:
+          oneOf:
+            - $ref: '#/components/schemas/CalendarDate'
+            - type: "null"
+        holdsCount:
+          type: integer
+          minimum: 0
+          description: Number of items waiting for this item.
+          example: 1
+        needsAbout:
+          oneOf:
+            - $ref: '#/components/schemas/TaskNeedsAbout'
+            - type: "null"
+        needsAboutEstimate:
+          oneOf:
+            - $ref: '#/components/schemas/TaskNeedsAbout'
+            - type: "null"
+          description: AI duration guess; null when AI is off or `needsAbout` is already typed (`spec-ai.md` FR-20).
+        steps:
+          oneOf:
+            - $ref: '#/components/schemas/UpNextStepsSummary'
+            - type: "null"
+        waitsFor:
+          type: array
+          description: Populated only in `listMyWaitingFor`; empty in `getMyUpNext`.
+          items:
+            $ref: '#/components/schemas/UpNextWaitsForItem'
+        task:
+          oneOf:
+            - $ref: '#/components/schemas/UpNextTaskDetails'
+            - type: "null"
+        track:
+          oneOf:
+            - $ref: '#/components/schemas/UpNextTrackDetails'
+            - type: "null"
+        dependency:
+          oneOf:
+            - $ref: '#/components/schemas/UpNextDependencyDetails'
+            - type: "null"
+        answer:
+          oneOf:
+            - $ref: '#/components/schemas/NeedsYouItem'
+            - type: "null"
+          description: Answer payload when `kind` is `answer`; never of kind `redHealth`.
+      example:
+        kind: "task"
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+        workspace:
+          kind: "workspace"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+          code: null
+          name: "Alex's workspace"
+        project:
+          kind: "project"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800"
+          code: "MBA01"
+          name: "Mobile Banking App"
+        code: "T-12"
+        title: "Provision production Apple Sign In service ID"
+        rule: "byDay"
+        reason: "Last day to start is today."
+        late: false
+        critical: "today"
+        lastStartDate: "2026-10-08"
+        dueDate: "2026-10-08"
+        holdsCount: 1
+        needsAbout: "hour2"
+        needsAboutEstimate: null
+        steps: null
+        waitsFor: []
+        task:
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+          private: false
+          group: null
+          version: 1
+          allowedActions:
+            - action: "done"
+              allowed: true
+              reasonCode: null
+              reason: null
+        track: null
+        dependency: null
+        answer: null
+    UpNextDoneToday:
+      type: object
+      description: Finished work of the caller since midnight in the requested `timeZone`, over all active workspaces, even when `workspaceId` filters the list (`spec-app-shell.md` FR-10.12, `spec-audit-export.md` AL7).
+      required:
+        - mine
+        - byAgents
+      properties:
+        mine:
+          type: integer
+          minimum: 0
+          description: Items finished directly by the caller today.
+          example: 3
+        byAgents:
+          type: integer
+          minimum: 0
+          description: Items finished on the caller's behalf via an MCP key today.
+          example: 1
+      example:
+        mine: 3
+        byAgents: 1
+    MyUpNextResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedResponse'
+        - type: object
+          description: Cross-workspace Up next payload (`GET /v1/me/up-next`; `spec-app-shell.md` FR-6.6, FR-10).
+          required:
+            - items
+            - nextCursor
+            - totalCount
+            - criticalCount
+            - waitingCount
+            - notTodayCount
+            - putFirst
+            - doneToday
+            - asOf
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/UpNextItem'
+            nextCursor:
+              type:
+                - string
+                - "null"
+              example: null
+            totalCount:
+              type: integer
+              minimum: 0
+              example: 1
+            criticalCount:
+              type: integer
+              minimum: 0
+              description: Items critical today (`FR-10.10`).
+              example: 1
+            waitingCount:
+              type: integer
+              minimum: 0
+              example: 0
+            notTodayCount:
+              type: integer
+              minimum: 0
+              example: 0
+            putFirst:
+              type: array
+              maxItems: 50
+              items:
+                $ref: '#/components/schemas/UpNextItemRef'
+              description: The caller's full saved Put first list in order, including items that are hidden today, waiting, or in another workspace than the filter (`FR-10.6`).
+            doneToday:
+              $ref: '#/components/schemas/UpNextDoneToday'
+            asOf:
+              $ref: '#/components/schemas/Moment'
+      example:
+        items:
+          - kind: "task"
+            id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+            workspace:
+              kind: "workspace"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+              code: null
+              name: "Alex's workspace"
+            project:
+              kind: "project"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800"
+              code: "MBA01"
+              name: "Mobile Banking App"
+            code: "T-12"
+            title: "Provision production Apple Sign In service ID"
+            rule: "byDay"
+            reason: "Last day to start is today."
+            late: false
+            critical: "today"
+            lastStartDate: "2026-10-08"
+            dueDate: "2026-10-08"
+            holdsCount: 1
+            needsAbout: "hour2"
+            needsAboutEstimate: null
+            steps: null
+            waitsFor: []
+            task:
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+              private: false
+              group: null
+              version: 1
+              allowedActions:
+                - action: "done"
+                  allowed: true
+                  reasonCode: null
+                  reason: null
+            track: null
+            dependency: null
+            answer: null
+        nextCursor: null
+        totalCount: 1
+        criticalCount: 1
+        waitingCount: 0
+        notTodayCount: 0
+        putFirst:
+          - workspaceId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+            kind: "task"
+            id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+        doneToday:
+          mine: 3
+          byAgents: 1
+        asOf: "2026-10-08T09:00:00Z"
+    MyWaitingForResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedResponse'
+        - type: object
+          description: Cross-workspace Waiting for list (`GET /v1/me/up-next/waiting`; `spec-app-shell.md` FR-6.6).
+          required:
+            - items
+            - nextCursor
+            - totalCount
+            - asOf
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/UpNextItem'
+            nextCursor:
+              type:
+                - string
+                - "null"
+              example: null
+            totalCount:
+              type: integer
+              minimum: 0
+              example: 1
+            asOf:
+              $ref: '#/components/schemas/Moment'
+      example:
+        items:
+          - kind: "task"
+            id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671"
+            workspace:
+              kind: "workspace"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+              code: null
+              name: "Alex's workspace"
+            project:
+              kind: "project"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800"
+              code: "MBA01"
+              name: "Mobile Banking App"
+            code: "T-31"
+            title: "Configure redirect URLs"
+            rule: "byDay"
+            reason: "Waiting for T-11."
+            late: false
+            critical: null
+            lastStartDate: "2026-10-09"
+            dueDate: "2026-10-12"
+            holdsCount: 0
+            needsAbout: "min30"
+            needsAboutEstimate: null
+            steps: null
+            waitsFor:
+              - item:
+                  kind: "task"
+                  id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a669"
+                  code: "T-11"
+                  name: "Prepare staging credentials"
+                person:
+                  kind: "person"
+                  id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950"
+                  code: null
+                  name: "Priya Nair"
+                dueDate: "2026-10-08"
+            task:
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671"
+              private: false
+              group: null
+              version: 1
+              allowedActions:
+                - action: "done"
+                  allowed: true
+                  reasonCode: null
+                  reason: null
+            track: null
+            dependency: null
+            answer: null
+        nextCursor: null
+        totalCount: 1
+        asOf: "2026-10-08T09:00:00Z"
+    UpNextItemRef:
+      type: object
+      description: Reference to an item in Up next (`workspaceId`, `kind`, `id`).
+      required:
+        - workspaceId
+        - kind
+        - id
+      properties:
+        workspaceId:
+          $ref: '#/components/schemas/Id'
+        kind:
+          $ref: '#/components/schemas/UpNextItemKind'
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+      example:
+        workspaceId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+        kind: "task"
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+    SetMyUpNextFirstRequest:
+      type: object
+      description: Full ordered list of items the caller puts first in Up next (at most 50; empty list clears all; `spec-app-shell.md` FR-10.6).
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 0
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/UpNextItemRef'
+      example:
+        items:
+          - workspaceId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+            kind: "task"
+            id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+    MyUpNextFirstResponse:
+      type: object
+      description: Saved Put first list for the caller.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpNextItemRef'
+      example:
+        items:
+          - workspaceId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+            kind: "task"
+            id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+    HideFromUpNextTodayRequest:
+      type: object
+      description: Hides an item from the caller's Up next until next morning in `timeZone` (`spec-app-shell.md` FR-10.6).
+      required:
+        - workspaceId
+        - kind
+        - id
+        - timeZone
+      properties:
+        workspaceId:
+          $ref: '#/components/schemas/Id'
+        kind:
+          $ref: '#/components/schemas/UpNextItemKind'
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Caller's IANA time zone.
+          example: "Asia/Colombo"
+      example:
+        workspaceId: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+        kind: "task"
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+        timeZone: "Asia/Colombo"
+    HideFromUpNextTodayResponse:
+      type: object
+      description: Confirmation returning the UTC moment when the hidden item reappears in Up next.
+      required:
+        - until
+      properties:
+        until:
+          $ref: '#/components/schemas/Moment'
+      example:
+        until: "2026-10-09T00:30:00Z"
+    MyHomeProjectItem:
+      allOf:
+        - $ref: '#/components/schemas/HomeMyProjectItem'
+        - type: object
+          description: Project row in cross-workspace My projects (`spec-app-shell.md` FR-6.6).
+          required:
+            - workspace
+          properties:
+            workspace:
+              $ref: '#/components/schemas/ItemReference'
+      example:
+        id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800"
+        code: "MBA01"
+        name: "Mobile Banking App"
+        status: "inProgress"
+        program:
+          kind: "program"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a850"
+          code: "DBL01"
+          name: "Digital Banking Launch"
+        health:
+          colour: "amber"
+          firstReason: "Dependency D-3 (Payment gateway sandbox credentials) is 2 working days overdue."
+        targetEnd: "2026-12-15"
+        expectedFinish: "2026-12-12"
+        createdOn: "2026-10-01"
+        updatedOn: "2026-10-23"
+        builtPercent: 50
+        deliveredPercent: 25
+        version: 1
+        workspace:
+          kind: "workspace"
+          id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+          code: null
+          name: "Alex's workspace"
+    MyHomeProjectsResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedResponse'
+        - type: object
+          description: Paged list of projects the caller manages or has tracks assigned in across all active workspaces (`GET /v1/me/home-projects`; `spec-app-shell.md` FR-6.6).
+          required:
+            - items
+            - nextCursor
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/MyHomeProjectItem'
+            nextCursor:
+              type:
+                - string
+                - "null"
+              example: null
+      example:
+        items:
+          - id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800"
+            code: "MBA01"
+            name: "Mobile Banking App"
+            status: "inProgress"
+            program:
+              kind: "program"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a850"
+              code: "DBL01"
+              name: "Digital Banking Launch"
+            health:
+              colour: "amber"
+              firstReason: "Dependency D-3 (Payment gateway sandbox credentials) is 2 working days overdue."
+            targetEnd: "2026-12-15"
+            expectedFinish: "2026-12-12"
+            createdOn: "2026-10-01"
+            updatedOn: "2026-10-23"
+            builtPercent: 50
+            deliveredPercent: 25
+            version: 1
+            workspace:
+              kind: "workspace"
+              id: "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100"
+              code: null
+              name: "Alex's workspace"
+        nextCursor: null
     PinTargetKind:
       type: string
       description: Kind of item that can be pinned in the workspace sidebar (`project` or `program`; `spec-app-shell.md` FR-6.4, AS-AC06).
@@ -59828,6 +61943,7 @@ components:
         - viewsAndReports
         - insights
         - codeMatch
+        - taskEstimate
       properties:
         fill:
           type: boolean
@@ -59857,6 +61973,10 @@ components:
           type: boolean
           description: Whether AI pull request matching is enabled when word matching finds no single item.
           example: true
+        taskEstimate:
+          type: boolean
+          description: Whether AI task duration estimates on Home are enabled (`spec-ai.md` FR-20).
+          example: true
       example:
         fill: true
         specDraft: true
@@ -59865,6 +61985,7 @@ components:
         viewsAndReports: true
         insights: true
         codeMatch: true
+        taskEstimate: true
     WorkspaceAiFeaturesPatch:
       type: object
       description: Partial update of AI feature groups enabled in the workspace. Only supplied fields are changed.
@@ -59896,6 +62017,10 @@ components:
         codeMatch:
           type: boolean
           description: Whether AI pull request matching is enabled when word matching finds no single item.
+          example: true
+        taskEstimate:
+          type: boolean
+          description: Whether AI task duration estimates on Home are enabled (`spec-ai.md` FR-20).
           example: true
       example:
         insights: false
@@ -59944,6 +62069,7 @@ components:
           viewsAndReports: true
           insights: true
           codeMatch: true
+          taskEstimate: true
         monthlyCapCredits: 500
     WorkspaceAiResponse:
       type: object
@@ -59980,6 +62106,7 @@ components:
             viewsAndReports: true
             insights: true
             codeMatch: true
+            taskEstimate: true
           monthlyCapCredits: 500
         status:
           working: true
@@ -60277,7 +62404,8 @@ components:
         - insight
         - report_layout
         - report_text
-      description: AI job kind recorded on a credit usage entry (`spec-ai.md`). `link_match` is pull request matching.
+        - task_estimate
+      description: AI job kind recorded on a credit usage entry (`spec-ai.md`). `link_match` is pull request matching. `task_estimate` guesses how long a task takes (`spec-ai.md` FR-20).
       example: "ask"
     AiMacEngine:
       type: string
@@ -65485,6 +67613,61 @@ components:
                 status: 409
                 detail: "A key for this AI provider is already saved."
                 code: "ai_key_exists"
+            groupHasOpenTasks:
+              summary: Task group still has open child tasks
+              value:
+                type: "about:blank"
+                title: "Conflict"
+                status: 409
+                detail: "This task group still has 3 open tasks. Choose whether to finish them too."
+                code: "group_has_open_tasks"
+                openTaskCount: 3
+            groupHasTasks:
+              summary: Task group still has child tasks
+              value:
+                type: "about:blank"
+                title: "Conflict"
+                status: 409
+                detail: "This task group has 4 tasks. Choose whether to delete them too or keep them."
+                code: "group_has_tasks"
+                taskCount: 4
+            stepChanged:
+              summary: Checklist step text changed before ticking
+              value:
+                type: "about:blank"
+                title: "Conflict"
+                status: 409
+                detail: "This step changed since you loaded the task. Reload and try again."
+                code: "step_changed"
+            taskCircle:
+              summary: Starts-after link would create a cycle
+              value:
+                type: "about:blank"
+                title: "Conflict"
+                status: 409
+                detail: "This change would create a cycle between tasks (T-12 -> T-14 -> T-15 -> T-12)."
+                code: "task_circle"
+                circleCodes:
+                  - "T-12"
+                  - "T-14"
+                  - "T-15"
+                  - "T-12"
+            taskGroupNested:
+              summary: Task group cannot be placed inside another task group
+              value:
+                type: "about:blank"
+                title: "Conflict"
+                status: 409
+                detail: "Task groups can only be one level deep."
+                code: "task_group_nested"
+            taskGroupMixed:
+              summary: Shared and private tasks cannot be mixed in a group or starts-after link
+              value:
+                type: "about:blank"
+                title: "Conflict"
+                status: 409
+                detail: "Shared and private tasks cannot be mixed in the same group or starts-after link."
+                code: "task_group_mixed"
     UnprocessableEntity:
       description: Unprocessable Entity — the request is well-formed but could not be processed (malformed `X-Client-Id` / `X-Client-Seq` header, out-of-range calendar date, missing or unknown `timeZone`, invalid early access code, or missing age confirmation).
       content:

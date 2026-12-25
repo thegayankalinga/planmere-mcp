@@ -146,6 +146,19 @@ function formatTrackLines(rawTracks: unknown, omitted: OmittedCounts): string[] 
   return lines;
 }
 
+function formatTaskDepCodes(rawDeps: unknown, omitted: OmittedCounts): string | undefined {
+  if (!Array.isArray(rawDeps) || rawDeps.length === 0) { omitted.emptyCount += 1; return undefined; }
+  const codes = rawDeps
+    .map((entry) => {
+      if (!isPlainRecord(entry)) return '';
+      if ('id' in entry) omitted.hasIds = true;
+      return asText(getOwn(entry, 'code')) || asText(getOwn(entry, 'name'));
+    })
+    .filter((code) => code.length > 0);
+  if (codes.length === 0) { omitted.emptyCount += 1; return undefined; }
+  return codes.join(', ');
+}
+
 function formatFooter(omitted: OmittedCounts): string | undefined {
   const parts: string[] = [];
   if (omitted.allowedActions) parts.push('allowedActions');
@@ -257,6 +270,23 @@ export function formatItemShort(data: unknown, context: ItemFormatContext = {}):
     if (isIdKey(key)) { omitted.hasIds = true; continue; }
     if (isVersionKey(key)) { omitted.hasVersions = true; continue; }
     if (key === 'tracksSummary' || key === 'waitingFor' || key === 'warnings' || key === 'linksIn' || key === 'linksOut') {
+      continue;
+    }
+    if (key === 'steps') {
+      if (isPlainRecord(value)) {
+        const done = getOwn(value, 'done');
+        const total = getOwn(value, 'total');
+        if (typeof done === 'number' && typeof total === 'number' && total > 0) {
+          lines.push(`steps: ${done} of ${total}`);
+          continue;
+        }
+      }
+      omitted.emptyCount += 1;
+      continue;
+    }
+    if (key === 'waitsFor' || key === 'startsAfter') {
+      const codes = formatTaskDepCodes(value, omitted);
+      if (codes) lines.push(key === 'waitsFor' ? `waits for ${codes}` : `startsAfter: ${codes}`);
       continue;
     }
     const formatted = formatScalarOrList(value, omitted);

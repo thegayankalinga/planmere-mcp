@@ -46,7 +46,7 @@ export const WHAT_CHANGED_TOOL: Tool = {
     },
     required: ['project']
   },
-  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  annotations: { readOnlyHint: true, openWorldHint: false }
 };
 
 interface ParsedWhatChangedArgs {

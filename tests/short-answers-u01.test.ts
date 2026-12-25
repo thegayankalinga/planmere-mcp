@@ -123,8 +123,7 @@ describe('U01 find in a spec (FR-10.7, MC-AC34)', () => {
   it('MC_AC34_get_feature_spec_schema_adds_find_and_stays_in_20000_budget', () => {
     const everyday = buildEverydayTools(loadContractEverydayOps());
     const specTool = everyday.find((t) => t.name === 'get_feature_spec');
-    expect(specTool?.annotations?.readOnlyHint).toBe(true);
-    expect(specTool?.annotations?.destructiveHint).toBe(false);
+    expect(specTool?.annotations).toEqual({ readOnlyHint: true, openWorldHint: false });
     expect((specTool?.inputSchema.properties as Record<string, unknown>).find).toEqual({ type: 'string' });
     const total = JSON.stringify([...everyday, FIND_OPERATIONS_TOOL, DESCRIBE_OPERATION_TOOL, RUN_OPERATION_TOOL]).length;
     expect(total).toBeLessThanOrEqual(SIZE_BUDGETS.everydayTools);

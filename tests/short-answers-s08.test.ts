@@ -226,8 +226,7 @@ describe('S08 change a part of a spec (FR-10.8, MC-AC29)', () => {
     const fullTools = buildEverydayTools(loadContractEverydayOps());
     const tool = fullTools.find((t) => t.name === 'change_spec_part');
     expect(tool).toBeDefined();
-    expect(tool?.annotations?.readOnlyHint).toBe(false);
-    expect(tool?.annotations?.destructiveHint).toBe(false);
+    expect(tool?.annotations).toEqual({ destructiveHint: false, openWorldHint: false });
     const allTools = [...fullTools, FIND_OPERATIONS_TOOL, DESCRIBE_OPERATION_TOOL, RUN_OPERATION_TOOL];
     expect(JSON.stringify(allTools).length).toBeLessThanOrEqual(SIZE_BUDGETS.everydayTools);
 

@@ -312,6 +312,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/up-next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller's Up next list across all active workspaces
+         * @description Returns the caller's ordered **Up next** list across all workspaces where they are active (`spec-app-shell.md` FR-6.6, FR-10).
+         *     - Filter to one workspace with optional `workspaceId`.
+         *     - `timeZone` (IANA) determines today, this week, last start date, and Not today boundaries.
+         *     - Returns `totalCount`, `criticalCount` (`FR-10.10`), `waitingCount`, `notTodayCount`, `putFirst`, `doneToday` (`FR-10.12`), and `asOf`.
+         *     - `waitsFor` on each item is always empty here; use `listMyWaitingFor` for Waiting for items.
+         *     Roles: any authenticated user (each workspace read under its own access rules).
+         */
+        get: operations["getMyUpNext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/up-next/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List items the caller is waiting for across all active workspaces
+         * @description Returns the paged list of items assigned to the caller that cannot start yet because other open items hold them back (`spec-app-shell.md` FR-6.6).
+         *     Each item populates `waitsFor[]` with the open items holding it back, their person, and due date.
+         *     Roles: any authenticated user (each workspace read under its own access rules).
+         */
+        get: operations["listMyWaitingFor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/up-next/first": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the caller's Put first order in Up next
+         * @description Replaces the caller's full Put first list in order (at most 50 items; `spec-app-shell.md` FR-10.6, AS-AC21).
+         *     - Take `putFirst` from `getMyUpNext`, change it, and send it back whole.
+         *     - Sending an empty list clears Put first.
+         *     - Private to the caller; nobody else (admins included) can read or change it.
+         *     - An unknown or foreign ID is accepted and silently ignored when reading, so nobody can test whether an ID exists.
+         *     Roles: any authenticated user.
+         */
+        put: operations["setMyUpNextFirst"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/up-next/not-today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide an item from Up next until next morning
+         * @description Hides an item from the caller's Up next until next morning in the given IANA `timeZone` (`spec-app-shell.md` FR-10.6, AS-AC21).
+         *     - Private to the caller; nobody else (admins included) can read or change it.
+         *     - An unknown or foreign ID is accepted and silently ignored when reading, so nobody can test whether an ID exists.
+         *     Roles: any authenticated user.
+         */
+        put: operations["hideFromUpNextToday"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/up-next/not-today/{kind}/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo Not today for an item in Up next
+         * @description Removes a Not today entry so the item shows in Up next again (for Undo; `spec-app-shell.md` FR-10.6).
+         *     Returns 204 even when nothing was stored for that item.
+         *     Roles: any authenticated user.
+         */
+        delete: operations["showInUpNextAgain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/home-projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List caller's Home projects across all active workspaces
+         * @description Returns a paged list of active projects the caller manages or has tracks assigned in across all active workspaces (`HomeMyProjectItem` plus `workspace`; `spec-app-shell.md` FR-6.6).
+         *     Roles: any authenticated user.
+         */
+        get: operations["listMyHomeProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/deletion-check": {
         parameters: {
             query?: never;
@@ -2702,7 +2840,7 @@ export interface paths {
          *     - Returns per-item results (`BulkItemResult`: `id`, `code`, `applied`, `errorCode`, `reason`) so items that cannot take the move are skipped while the rest are saved:
          *       - `reopen_one_by_one`: `done` feature moved to another status (Done features must be reopened one by one, FS6).
          *       - `backlog_item`: feature is in Backlog (outside the plan, FS10).
-         *       - `status_move_not_allowed`: status move is not allowed from the feature's current status (FS12).
+         *       - `status_move_not_allowed`: status move is not allowed from the feature's current status (FS12), or `to: backlog` (moving to Backlog is not supported in bulk changes and is skipped for each item with `status_move_not_allowed`; FS14).
          *     - Whole-call 409 conflicts: `reason_required` (`to: dropped` with no reason), `project_read_only`, `project_archived`, or `preview_stale` (returns a fresh `ChangePreview`).
          *     - Each applied feature records its own status history entry (P17) and audit entry (P11); sends one `project` live event per batch with every changed ID (D41).
          *     - Roles: Project Managers, Project Editors, and workspace admins (checked per item, P4a).
@@ -2800,10 +2938,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change feature status by hand (pins status)
-         * @description Changes a feature's status by hand and pins it (`statusPinned: true`) until released via `POST .../status-pin/release` (`spec-features.md` section 2, FS2, FS4, FS6, FS9, FS12, FE-AC05–FE-AC07, FE-AC09, P17, C37, D35).
+         * Change feature status by hand (pins status except when moving to backlog)
+         * @description Changes a feature's status by hand and pins it (`statusPinned: true`) until released via `POST .../status-pin/release`, except when moving to `backlog`, which clears pins and does not pin the status (`spec-features.md` section 2, FS2, FS4, FS6, FS9, FS12, FS14, FE-AC05–FE-AC07, FE-AC09, FE-AC26–FE-AC28, P17, C37, D35).
          *     Rules:
-         *     - Allowed manual transitions (FS12): any status in the plan ↔ any other in the plan; any → `dropped` (reason required); `done` → reopen (reason required; refused with 409 `released_feature_locked` if the feature's release is `released`, FS6, RE-AC10).
+         *     - Allowed manual transitions (FS12, FS14): any status in the plan ↔ any other in the plan; any → `dropped` (reason required); `done` → reopen (reason required; refused with 409 `released_feature_locked` if the feature's release is `released`, FS6, RE-AC10); in-plan `waiting` or `ready` → `backlog` (FS14, see below).
+         *     - Moving to `backlog` (FS14, FE-AC26–FE-AC28): allowed when the feature is `waiting` or `ready` (a hand-pinned status counts as what it shows), has no `actualStart`, and every track is `notStarted` or `notApplicable`. Does not pin the status (`statusPinned: false`). Keeps code, name, length, link, modules, `internalOnly`, spec, tasks, external dependencies, and links to pull requests; removes group, release, milestones, links to other features, pins, tracks (with people, hours, and dates), and open code-link suggestions. Refused with 409 `status_move_not_allowed` (`"Work has started on this feature. Drop it instead."`) when work has started, 409 `limit_reached` when the Backlog is full (200 active, 1,000 total), 409 `released_feature_locked` when its release is `released`, or 409 `project_archived` / `project_read_only`. In `?dryRun=true`, warnings list what will be removed by name.
          *     - Marking `done` with unfinished tracks prompts `tracks` = `finish` (moves unfinished tracks to `done`) or `keep` (leaves tracks as they are; FS4, FS9, FE-AC06). `completionDate` defaults to today in the project's time zone and cannot be before start or in the future (FE-AC09).
          *     - Reopening a `done` feature requires `reason` (`reason_required`), clears `completionDate`, and accepts `reopenTracks[]` specifying which tracks move back from `done` and to which level; status then follows the tracks (FS6, C37).
          *     - Supports `?dryRun=true` + `ApplyChangeRequest`.
@@ -3437,9 +3576,10 @@ export interface paths {
         };
         /**
          * List shared tasks in a project
-         * @description Returns a paged list of shared tasks (`private: false`, including both `normal` and `action` tasks unless filtered by `kind`) in the project (`spec-tasks.md` sections 1–4, 8, TR1–TR6).
+         * @description Returns a paged list of shared tasks (`private: false`, including both `normal` and `action` tasks unless filtered by `kind`) in the project (`spec-tasks.md` sections 1–4, 8, TR1–TR6, TR11–TR13).
          *     - Private tasks are never returned here; use `GET .../tasks/private` to list the caller's own private tasks (TR6.2, TA-AC07).
-         *     - Supports filtering by `status` (repeatable, defaults to `open`), `assigneePersonId`, `linkedItemId`, `linkedKind` (`feature`, `featureGroup`, `release`, `dependency`), `overdue`, `blocking`, `kind` (`normal` | `action`), and `q`, grouping by `linkedItem`, and sorting by `dueDate` (default), `name`, `assignee`, or `createdAt`.
+         *     - Supports filtering by `status` (repeatable, defaults to `open`), `assigneePersonId`, `linkedItemId`, `linkedKind` (`feature`, `featureGroup`, `release`, `dependency`), `groupId` (task group ID), `overdue`, `blocking`, `kind` (`normal` | `action`), and `q`, grouping by `linkedItem` or `taskGroup`, and sorting by `dueDate` (default), `name`, `assignee`, or `createdAt`.
+         *     - When `groupBy=taskGroup`, each group entry in `groupCounts` carries its `taskGroup` summary.
          *     - Rows never repeat or go missing between pages when items change while scrolling (keyset paging).
          *     Roles: any member with view access to the project (or the `tasks` tab), or workspace admins.
          */
@@ -3455,6 +3595,7 @@ export interface paths {
          *     - **Blocking (`blocks: true`):** allowed only for Managers, Editors, and workspace admins on shared tasks linked to a `feature` (in the plan), `featureGroup`, or `release` with a `dueDate` (TR4, TA-AC04). Supports `?dryRun=true` to return a `ChangePreview` before saving (TR4.4).
          *     - **Assigning outside access (`FR-4.10`, `WS-AC20`):** assigning a person whose linked workspace member cannot see the project returns 409 `assignee_no_access` (with `canGrantAccess` indicating whether a Manager or admin could grant access right there) unless a Manager or admin sets `confirmOutsideAccess: true`.
          *     - **Limits (`FR-10.9`, section 5):** open tasks (shared and private) count toward the workspace open-tasks limit (`workspace.tasks.open` 200 active / `workspace.tasks.total` 1,000 total; 409 `limit_reached`). System action tasks never count and are never refused.
+         *     - **Task groups & Starts after (`TR12`, `TR13`):** 409 `task_group_nested` (group in a group), `task_group_mixed` (shared and private together, including Starts after), `task_circle` (names `circleCodes`), `limit_reached` (`workspace.task_group.tasks` 50 / `workspace.task.starts_after` 10), or `action_task_read_only` (action task in a group or Starts after).
          *     - **Notifications & live events:** sends an `item_assigned` notification when a shared task is assigned to another user (FR-6.13; when a system action task is created, the system sends `action_task_assigned` to its assignees and a `user` live event). Sends a `project` live event (D41).
          *     Roles: Managers, Editors, and workspace admins for shared tasks; anyone with project access (Viewers included) for their own private tasks.
          */
@@ -3568,10 +3709,11 @@ export interface paths {
         head?: never;
         /**
          * Update a normal task
-         * @description Updates fields on a normal task (`name`, `notes`, `link`, `dueDate`, `assigneePersonId`, `linkedItem`, or `status` = `open` | `cancelled`; `spec-tasks.md` sections 1–4, TR3, TR4, TR6, FR-4.10, FR-6.13, D35).
+         * @description Updates fields on a normal task (`name`, `notes`, `link`, `dueDate`, `assigneePersonId`, `linkedItem`, `needsAbout`, `groupId`, `startsAfterTaskIds`, `inOrder`, or `status` = `open` | `cancelled`; `spec-tasks.md` sections 1–4, TR3, TR4, TR6, TR12, TR13, FR-4.10, FR-6.13, D35).
          *     - Changing `dueDate` or `linkedItem` on a blocking task (`blocks: true`) takes `?dryRun=true` + `ApplyChangeRequest` (`basedOnVersion`, `decisions`) because it moves scheduled dates (TR4.4, TA-AC04, TA-AC05).
          *     - Assigning a person whose linked workspace member cannot see the project returns 409 `assignee_no_access` (with `canGrantAccess`) unless `confirmOutsideAccess: true` is set by a Manager or admin (FR-4.10, WS-AC20).
          *     - Sends an `item_assigned` notification when `assigneePersonId` changes to another user (FR-6.13) and a `project` live event (D41).
+         *     - **Task groups & Starts after (`TR12`, `TR13`):** 409 `task_group_nested`, `task_group_mixed`, `task_circle` (names `circleCodes`), `limit_reached` (`workspace.task_group.tasks` 50 / `workspace.task.starts_after` 10), or `action_task_read_only`.
          *     - Refused with 409 `action_task_read_only` if the task is a system action task (`kind: action`; TR5, TA-AC06).
          *     Roles: Managers, Editors, and workspace admins for shared tasks; the task creator (Viewers included) for their own private tasks (TA-AC08).
          */
@@ -3664,6 +3806,7 @@ export interface paths {
          * @description Marks an open normal task `done` with a `completionDate` (defaults to today in the project's time zone; never in the future; `spec-tasks.md` sections 1–4, TR4.3, TR7, EN11, TA-AC01, TA-AC05, TA-AC08, TA-AC09).
          *     - **Work started (`TR7`, `TA-AC09`):** the first shared (`private: false`) task marked `done` counts as work started and moves a `planning` project to `inProgress` automatically. Private tasks never count.
          *     - **Automatic schedule move (`TR4.3`, `EN11`, `TA-AC05`):** if the task was blocking (`blocks: true`), the blocked item starts no earlier than the next working day after `completionDate`; dates are recalculated automatically without a preview and recorded in one audit entry.
+         *     - **Task groups (`TR12.1`):** when completing a task group that still has open child tasks, `finishGroupTasks: true` must be provided to finish them too; omitting it or sending `false` returns 409 `group_has_open_tasks` with `openTaskCount`.
          *     - Refused with 409 `action_task_read_only` on a system action task (action tasks close only via `POST .../answer`; TR5, TA-AC06).
          *     Roles: the task's assignee (Viewers included), Managers, Editors, or workspace admins (section 4, TA-AC08).
          */
@@ -3709,12 +3852,109 @@ export interface paths {
         put?: never;
         /**
          * Permanently delete a normal task
-         * @description Permanently deletes a normal task (`spec-tasks.md` section 6, P9, TR4, TR5, TA-AC06, D35).
+         * @description Permanently deletes a normal task (`spec-tasks.md` section 6, P9, TR4, TR5, TR12.5, TA-AC06, D35).
          *     - If the task blocks an item (`blocks: true`), supports `?dryRun=true` + `ApplyChangeRequest` to preview the resulting date moves before deleting (section 6).
+         *     - **Task groups (`TR12.5`):** when deleting a task group that has child tasks, `groupTasks` (`delete` or `keep`) must be provided; omitting it returns 409 `group_has_tasks` with `taskCount`.
          *     - Refused with 409 `action_task_read_only` if the task is a system action task (`kind: action`; TR5, TA-AC06).
          *     Roles: Managers, Editors, and workspace admins for shared tasks; the task creator (Viewers included) for their own private tasks (TA-AC08).
          */
         post: operations["deleteProjectTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/projects/{projectId}/tasks/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a task group with its child tasks in one call
+         * @description Creates a task group and 0 to 50 child tasks atomically (all or nothing) with client-generated UUIDv7 IDs (`spec-tasks.md` TR12, TR13, D33, D35).
+         *     - Sending the same `id` again returns the existing task group (D33).
+         *     - Supports `?dryRun=true` + `ApplyChangeRequest` when `blocks: true` (TR4.4).
+         *     - Refused with 409 `task_group_nested`, `task_group_mixed`, `task_circle` (names `circleCodes`), `action_task_read_only`, `assignee_no_access`, or `limit_reached` (`workspace.task_group.tasks` 50, `workspace.task.starts_after` 10, `workspace.tasks.open`, `workspace.tasks.total`).
+         *     Roles: Managers, Editors, and workspace admins for shared groups; any member with project access (Viewers included) for private groups.
+         */
+        post: operations["createTaskGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/projects/{projectId}/tasks/{taskId}/group-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder child tasks inside a task group
+         * @description Replaces the display order of all child tasks inside a task group (`taskIds`, the whole list; `spec-tasks.md` TR12, TR13).
+         *     If `inOrder` is true, reordering updates implicit Starts-after edges and refuses cycles with 409 `task_circle` (names `circleCodes`).
+         *     Refused with 409 `action_task_read_only` on a system action task.
+         *     Roles: Managers, Editors, and workspace admins for shared groups; the creator (Viewers included) for private groups.
+         */
+        put: operations["reorderTaskGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/projects/{projectId}/tasks/{taskId}/use-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a task group to use again
+         * @description Copies a task group with its child tasks, order, `inOrder`, checklist steps (all unticked), and `needsAbout`, with no due dates and no assignees (`spec-tasks.md` TR12.6, TA-AC17, D33).
+         *     Sending the same `id` again returns the already created copy (D33).
+         *     Refused with 409 `id_taken`, `action_task_read_only`, or `limit_reached` (`workspace.tasks.open`, `workspace.tasks.total`, `workspace.task_group.tasks`).
+         *     Roles: Managers, Editors, and workspace admins for shared groups; any member (Viewers included) for their own private groups.
+         */
+        post: operations["useTaskGroupAgain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workspaces/{id}/projects/{projectId}/tasks/{taskId}/steps/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick or untick one checklist step in a task's notes
+         * @description Toggles a single checklist line (`- [ ]` / `- [x]`) in the task's `notes` (`spec-tasks.md` TR11, TA-AC13, TA-AC14).
+         *     - Uses the same three fields (`line`, `lineText`, `checked`) and moved-line rules as `UpdateFeatureSpecRequest.tick`.
+         *     - If the line moved, finds it by exact text when that text appears exactly once; if its text changed or is ambiguous, returns 409 `step_changed`.
+         *     - Non-checklist line returns 422 `validation_error`.
+         *     - Ticking all steps does not finish the task. Each tick is recorded in the activity log.
+         *     - Refused with 409 `action_task_read_only` on a system action task.
+         *     Roles: the task's assignee (Viewers included) and everyone who may edit the task.
+         */
+        post: operations["tickTaskStep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5664,7 +5904,10 @@ export interface paths {
         };
         /**
          * Get workspace Home page payload
-         * @description Returns the workspace Home page (`spec-app-shell.md` FR-6.6, AS-AC05–AS-AC07, FR-4.8):
+         * @deprecated
+         * @description **Deprecated:** use `getMyUpNext` (`GET /v1/me/up-next`) and `listMyHomeProjects` (`GET /v1/me/home-projects`). Behaviour is unchanged.
+         *
+         *     Returns the workspace Home page (`spec-app-shell.md` FR-6.6, AS-AC05–AS-AC07, FR-4.8):
          *     - `needsYou`: at most 20 items (open action tasks assigned to the caller, Red health items in projects the caller manages, `codeSuggestion`, `codeMatch`, and `codeInstallApproved` items — all counted in `totalCount`), grouped by project, with `totalCount` and `hasMore`.
          *     - `myProjects`: projects the caller manages or has tracks assigned in (`health`, `targetEnd`, `expectedFinish`, `builtPercent`, `deliveredPercent`).
          *     - Empty-state capability flags `canCreateProject` and `canCreateProgram` (`FR-4.8`).
@@ -5688,7 +5931,10 @@ export interface paths {
         };
         /**
          * List all Needs you items in the workspace (paged "Show all")
-         * @description Returns the paged list of all **Needs you** items (open action tasks assigned to the caller, Red health items in projects the caller manages, `codeSuggestion`, `codeMatch`, and `codeInstallApproved` items — all counted in `totalCount`; `spec-app-shell.md` FR-6.6, AS-AC05, AS-AC06).
+         * @deprecated
+         * @description **Deprecated:** use `getMyUpNext` (`GET /v1/me/up-next`). Behaviour is unchanged.
+         *
+         *     Returns the paged list of all **Needs you** items (open action tasks assigned to the caller, Red health items in projects the caller manages, `codeSuggestion`, `codeMatch`, and `codeInstallApproved` items — all counted in `totalCount`; `spec-app-shell.md` FR-6.6, AS-AC05, AS-AC06).
          *     Roles: Any active workspace member (`FR-6.6`).
          */
         get: operations["listWorkspaceNeedsYou"];
@@ -7441,7 +7687,7 @@ export interface components {
          * @example validation_error
          * @enum {string}
          */
-        ErrorCode: "validation_error" | "unauthorized" | "access_pass_expired" | "session_ended" | "signed_out_elsewhere" | "account_revoked" | "apple_proof_invalid" | "google_proof_invalid" | "google_account_disabled" | "auth_provider_unavailable" | "email_in_use" | "wrong_account" | "identity_in_use" | "sign_in_method_exists" | "last_sign_in_method" | "forbidden" | "early_access_required" | "terms_acceptance_required" | "workspace_access_removed" | "workspace_closed" | "recent_sign_in_required" | "outside_scope" | "finance_billing_owner_only" | "tab_above_role" | "role_not_allowed" | "weights_not_rising" | "not_found" | "site_icon_not_found" | "conflict" | "id_taken" | "access_code_invalid" | "code_nothing_new" | "terms_version_not_current" | "last_admin" | "last_manager" | "billing_owner" | "invite_expired" | "invite_used" | "invite_cancelled" | "email_taken" | "account_already_linked" | "person_in_use" | "person_inactive" | "job_role_in_use" | "stakeholder_role_in_use" | "template_default" | "template_last" | "code_taken" | "currency_mismatch" | "currency_locked" | "program_has_open_projects" | "pin_limit_reached" | "already_pinned" | "level_has_active_items" | "status_move_not_allowed" | "reason_required" | "released_feature_locked" | "work_not_started" | "spec_changed" | "reopen_one_by_one" | "backlog_item" | "backlog_not_allowed_in_group" | "release_via_group" | "group_has_multiple_features" | "link_loop" | "lag_out_of_range" | "backlog_not_linkable" | "mixed_link_refused" | "duplicate_link" | "self_link" | "assignee_no_access" | "action_task_read_only" | "private_task_assignee" | "choice_not_allowed" | "action_task_closed" | "final_release_exists" | "release_locked" | "backlog_not_allowed_in_release" | "backlog_not_allowed_in_milestone" | "track_in_use" | "track_counted_by_milestone" | "baseline_original_protected" | "project_archived" | "program_archived" | "scope_archived" | "project_read_only" | "stakeholder_owns_open_dependencies" | "module_name_taken" | "duplicate_name" | "person_on_project_items" | "member_not_internal" | "preview_stale" | "limit_reached" | "export_not_ready" | "export_expired" | "export_in_progress" | "app_update_required" | "rate_limit_exceeded" | "mcp_access_required" | "mcp_operation_blocked" | "mcp_key_read_only" | "mcp_disabled_for_workspace" | "mcp_key_too_old" | "mcp_key_paused" | "mcp_server_busy" | "ai_key_refused" | "ai_key_exists" | "ai_key_pick_invalid" | "ai_own_keys_not_allowed" | "ai_base_url_not_allowed" | "ai_key_test_schema_failed" | "ai_key_test_failed" | "ai_not_configured" | "ai_busy" | "ai_off_topic" | "ai_not_allowed" | "ai_request_cooldown" | "ai_batch_expired" | "ai_undo_window_closed" | "ai_undo_not_owner" | "ai_fill_unsupported_operation" | "ai_no_credits" | "ai_disabled" | "ai_role_blocked" | "ai_cap_reached" | "ai_not_set_up" | "ai_paused" | "ai_input_blocked" | "ai_already_working" | "ai_credit_pack_not_found" | "ai_credits_buying_unavailable" | "ai_credit_grant_not_found" | "ai_credit_receipt_unavailable" | "billing_unavailable" | "billing_subscription_exists" | "billing_seats_below_used" | "billing_subscription_not_found" | "billing_source_not_web" | "billing_account_not_found" | "billing_transaction_not_found" | "billing_provider_timeout" | "billing_payment_declined" | "code_plan_required" | "code_install_in_use" | "code_install_not_allowed" | "code_connect_expired" | "code_provider_unavailable" | "code_repo_already_linked" | "code_environment_already_linked" | "code_link_from_code" | "code_suggestion_closed" | "code_match_closed" | "payload_too_large" | "internal_error";
+        ErrorCode: "validation_error" | "unauthorized" | "access_pass_expired" | "session_ended" | "signed_out_elsewhere" | "account_revoked" | "apple_proof_invalid" | "google_proof_invalid" | "google_account_disabled" | "auth_provider_unavailable" | "email_in_use" | "wrong_account" | "identity_in_use" | "sign_in_method_exists" | "last_sign_in_method" | "forbidden" | "early_access_required" | "terms_acceptance_required" | "workspace_access_removed" | "workspace_closed" | "recent_sign_in_required" | "outside_scope" | "finance_billing_owner_only" | "tab_above_role" | "role_not_allowed" | "weights_not_rising" | "not_found" | "site_icon_not_found" | "conflict" | "id_taken" | "access_code_invalid" | "code_nothing_new" | "terms_version_not_current" | "last_admin" | "last_manager" | "billing_owner" | "invite_expired" | "invite_used" | "invite_cancelled" | "email_taken" | "account_already_linked" | "person_in_use" | "person_inactive" | "job_role_in_use" | "stakeholder_role_in_use" | "template_default" | "template_last" | "code_taken" | "currency_mismatch" | "currency_locked" | "program_has_open_projects" | "pin_limit_reached" | "already_pinned" | "level_has_active_items" | "status_move_not_allowed" | "reason_required" | "released_feature_locked" | "work_not_started" | "spec_changed" | "reopen_one_by_one" | "backlog_item" | "backlog_not_allowed_in_group" | "release_via_group" | "group_has_multiple_features" | "link_loop" | "lag_out_of_range" | "backlog_not_linkable" | "mixed_link_refused" | "duplicate_link" | "self_link" | "assignee_no_access" | "action_task_read_only" | "private_task_assignee" | "choice_not_allowed" | "action_task_closed" | "final_release_exists" | "release_locked" | "backlog_not_allowed_in_release" | "backlog_not_allowed_in_milestone" | "track_in_use" | "track_counted_by_milestone" | "baseline_original_protected" | "project_archived" | "program_archived" | "scope_archived" | "project_read_only" | "stakeholder_owns_open_dependencies" | "module_name_taken" | "duplicate_name" | "person_on_project_items" | "member_not_internal" | "preview_stale" | "limit_reached" | "export_not_ready" | "export_expired" | "export_in_progress" | "app_update_required" | "rate_limit_exceeded" | "mcp_access_required" | "mcp_operation_blocked" | "mcp_key_read_only" | "mcp_disabled_for_workspace" | "mcp_key_too_old" | "mcp_key_paused" | "mcp_server_busy" | "ai_key_refused" | "ai_key_exists" | "ai_key_pick_invalid" | "ai_own_keys_not_allowed" | "ai_base_url_not_allowed" | "ai_key_test_schema_failed" | "ai_key_test_failed" | "ai_not_configured" | "ai_busy" | "ai_off_topic" | "ai_not_allowed" | "ai_request_cooldown" | "ai_batch_expired" | "ai_undo_window_closed" | "ai_undo_not_owner" | "ai_fill_unsupported_operation" | "ai_no_credits" | "ai_disabled" | "ai_role_blocked" | "ai_cap_reached" | "ai_not_set_up" | "ai_paused" | "ai_input_blocked" | "ai_already_working" | "ai_credit_pack_not_found" | "ai_credits_buying_unavailable" | "ai_credit_grant_not_found" | "ai_credit_receipt_unavailable" | "billing_unavailable" | "billing_subscription_exists" | "billing_seats_below_used" | "billing_subscription_not_found" | "billing_source_not_web" | "billing_account_not_found" | "billing_transaction_not_found" | "billing_provider_timeout" | "billing_payment_declined" | "code_plan_required" | "code_install_in_use" | "code_install_not_allowed" | "code_connect_expired" | "code_provider_unavailable" | "code_repo_already_linked" | "code_environment_already_linked" | "code_link_from_code" | "code_suggestion_closed" | "code_match_closed" | "group_has_open_tasks" | "group_has_tasks" | "step_changed" | "task_circle" | "task_group_nested" | "task_group_mixed" | "payload_too_large" | "internal_error";
         Problem: {
             /**
              * Format: uri
@@ -7507,6 +7753,26 @@ export interface components {
              */
             usedViewers?: number;
             aiKeyTest?: components["schemas"]["AiKeyTestFailure"];
+            /**
+             * @description Number of open child tasks in a task group when completing it is refused with 409 `group_has_open_tasks` (`spec-tasks.md` TR12.1).
+             * @example 3
+             */
+            openTaskCount?: number;
+            /**
+             * @description Total number of child tasks in a task group when deleting it is refused with 409 `group_has_tasks` (`spec-tasks.md` TR12.5).
+             * @example 4
+             */
+            taskCount?: number;
+            /**
+             * @description Ordered task display codes forming the cycle when refused with 409 `task_circle` (`spec-tasks.md` TR13.3, TA-AC16).
+             * @example [
+             *       "T-12",
+             *       "T-14",
+             *       "T-15",
+             *       "T-12"
+             *     ]
+             */
+            circleCodes?: string[];
         };
         FieldError: {
             /**
@@ -9343,7 +9609,7 @@ export interface components {
              */
             memberCount?: number;
             /**
-             * @description Badge count of items needing the caller's attention in this workspace (open action tasks assigned to the caller plus Red health items in projects the caller manages; read from the per-user workspace summary row, `architecture-backend.md` section 7.1a, `FR-6.3`, `C21`).
+             * @description Badge count of items that are critical today for the caller in this workspace (late items, answers something waits for, or items whose last day to start is today or before; `spec-app-shell.md` FR-6.1, FR-10.10).
              * @example 0
              */
             needsYouCount: number;
@@ -10219,6 +10485,7 @@ export interface components {
          *       "pinnedItemsLimit": 10,
          *       "recentItemsLimit": 5,
          *       "needsYouLimit": 20,
+         *       "upNextLargeCards": 3,
          *       "projectsGroupsClosedAbove": 20,
          *       "liveUpdatePingSeconds": 70,
          *       "aiEnabled": true,
@@ -10249,6 +10516,11 @@ export interface components {
              * @example 20
              */
             needsYouLimit: number;
+            /**
+             * @description How many items at the top of Up next may be large (FR-10.5).
+             * @example 3
+             */
+            upNextLargeCards: number;
             /**
              * @description Project count threshold above which program groups on the Projects page start closed by default (FR-6.7, FR-11.4).
              * @example 20
@@ -15961,7 +16233,7 @@ export interface components {
             readonly createdOn: components["schemas"]["CalendarDate"];
             /** @description Day the item was last updated, in the project's time zone; read-only (P19). */
             readonly updatedOn: components["schemas"]["CalendarDate"];
-            /** @description Actions the caller may take on this feature (`edit`, `changeStatus`, `releaseStatusPin`, `pinStart`, `releaseStartPin`, `addToPlan`, `drop`, `restore`, `setGroup`, `setRelease`, `setModules`, `convertToGroup`, `delete`; D38). */
+            /** @description Actions the caller may take on this feature (`edit`, `changeStatus`, `releaseStatusPin`, `pinStart`, `releaseStartPin`, `addToPlan`, `moveToBacklog`, `drop`, `restore`, `setGroup`, `setRelease`, `setModules`, `convertToGroup`, `delete`; D38). `moveToBacklog` is blocked when work has started (`"Work has started on this feature. Drop it instead."`, `status_move_not_allowed`), when the Backlog is full (`limit_reached`), when the feature's release is `released` (`released_feature_locked`), or when the project is archived or read-only. */
             allowedActions: components["schemas"]["AllowedAction"][];
             /**
              * Format: int64
@@ -18028,6 +18300,73 @@ export interface components {
          */
         TaskKind: "normal" | "action";
         /**
+         * @description Estimated duration (working time and waiting together), used only for ordering on Home; moves no date (`spec-tasks.md` section 1, TA-AC19).
+         * @example hour2
+         * @enum {string}
+         */
+        TaskNeedsAbout: "min5" | "min15" | "min30" | "hour1" | "hour2" | "hour4" | "day1" | "day2" | "day3" | "week1" | "week2" | "week3" | "week4";
+        /**
+         * @description Summary of a task group's ordering mode and child task counts (`spec-tasks.md` TR12, TR13).
+         * @example {
+         *       "inOrder": true,
+         *       "total": 4,
+         *       "done": 2
+         *     }
+         */
+        TaskGroupSummary: {
+            /**
+             * @description When true, each child task starts after the one before it (`TR13`).
+             * @example true
+             */
+            inOrder: boolean;
+            /**
+             * @description Total number of tasks inside this group.
+             * @example 4
+             */
+            total: number;
+            /**
+             * @description Number of tasks inside this group that are finished (`done` or `cancelled`).
+             * @example 2
+             */
+            done: number;
+        };
+        /**
+         * @description Summary of checklist to-dos inside a task's notes (`spec-tasks.md` TR11).
+         * @example {
+         *       "total": 6,
+         *       "done": 2
+         *     }
+         */
+        TaskStepsSummary: {
+            /**
+             * @description Total number of checklist lines in the task's notes.
+             * @example 6
+             */
+            total: number;
+            /**
+             * @description Number of ticked checklist lines in the task's notes.
+             * @example 2
+             */
+            done: number;
+        };
+        /**
+         * @description Compact reference to a task referenced by `startsAfter` or `waitsFor` (`spec-tasks.md` TR13).
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a669",
+         *       "code": "T-11",
+         *       "name": "Prepare staging credentials",
+         *       "status": "open"
+         *     }
+         */
+        TaskDependencyRef: {
+            id: components["schemas"]["Id"];
+            /** @example T-11 */
+            code: string;
+            /** @example Prepare staging credentials */
+            name: string;
+            status: components["schemas"]["TaskStatus"];
+        };
+        /**
          * @description Task lifecycle state (`spec-tasks.md` section 2, P16, P17, TA-AC01):
          *     - `open`: active task.
          *     - `done`: completed task (for an action task, answered by an assignee, admin, or the system auto-answer rule; TR5).
@@ -18232,7 +18571,14 @@ export interface components {
          *           "reason": null
          *         }
          *       ],
-         *       "version": 1
+         *       "version": 1,
+         *       "needsAbout": null,
+         *       "group": null,
+         *       "groupPosition": null,
+         *       "taskGroup": null,
+         *       "steps": null,
+         *       "startsAfter": [],
+         *       "waitsFor": []
          *     }
          */
         TaskItem: {
@@ -18305,7 +18651,7 @@ export interface components {
             readonly createdOn: components["schemas"]["CalendarDate"];
             /** @description Day the item was last updated, in the project's time zone; read-only (P19). */
             readonly updatedOn: components["schemas"]["CalendarDate"];
-            /** @description Actions the caller may take on this task (`edit`, `setBlocks`, `makePrivate`, `makeShared`, `done`, `reopen`, `delete`, `answer`; D38). */
+            /** @description Actions the caller may take on this task (`edit`, `setBlocks`, `makePrivate`, `makeShared`, `done`, `reopen`, `delete`, `answer`, `tickStep`, `editGroup`, `useAgain`; D38). */
             allowedActions: components["schemas"]["AllowedAction"][];
             /**
              * Format: int64
@@ -18313,6 +18659,23 @@ export interface components {
              * @example 1
              */
             readonly version: number;
+            /** @description Working time and waiting together, only for the order on Home; moves no date (`spec-tasks.md` section 1, TA-AC19). */
+            needsAbout: components["schemas"]["TaskNeedsAbout"] | null;
+            /** @description Reference to the task group this task belongs to (`kind: task`), or null (`TR12`). */
+            group: components["schemas"]["ItemReference"] | null;
+            /**
+             * @description 1-based place of this task inside its task group, or null (`TR12`).
+             * @example null
+             */
+            groupPosition: number | null;
+            /** @description Group summary for a task that holds child tasks, or null for a standalone task (`TR12`). */
+            taskGroup: components["schemas"]["TaskGroupSummary"] | null;
+            /** @description Checklist step counts extracted from `notes`, or null when `notes` has no to-dos (`TR11`). */
+            steps: components["schemas"]["TaskStepsSummary"] | null;
+            /** @description Tasks this task explicitly starts after (at most 10; `TR13`). */
+            startsAfter: components["schemas"]["TaskDependencyRef"][];
+            /** @description Open tasks currently holding this task back, including through its group and `inOrder`. Empty when it can start (`TR13`). */
+            waitsFor: components["schemas"]["TaskDependencyRef"][];
         };
         /**
          * @example {
@@ -18378,7 +18741,14 @@ export interface components {
          *               "reason": null
          *             }
          *           ],
-         *           "version": 1
+         *           "version": 1,
+         *           "needsAbout": null,
+         *           "group": null,
+         *           "groupPosition": null,
+         *           "taskGroup": null,
+         *           "steps": null,
+         *           "startsAfter": [],
+         *           "waitsFor": []
          *         }
          *       ],
          *       "groupCounts": [],
@@ -18389,8 +18759,8 @@ export interface components {
         TaskListResponse: components["schemas"]["PagedResponse"] & {
             /** @description Page of tasks in the project. */
             items: components["schemas"]["TaskItem"][];
-            /** @description Counts for the group headers, not only the loaded page. Empty when not grouped. When `q` is sent, counts are matching rows only; groups with no match are left out. */
-            groupCounts: components["schemas"]["GroupCountItem"][];
+            /** @description Counts for the group headers, not only the loaded page. Empty when not grouped. When `q` is sent, counts are matching rows only; groups with no match are left out. When `groupBy=taskGroup`, each group bucket carries its `taskGroup` summary. */
+            groupCounts: components["schemas"]["TaskGroupCountItem"][];
             /**
              * @description Rows that match the View filters and the search `q` (N in "N of M"). Present only when `q` is sent; counts only rows the caller can see, never rows the list would not return.
              * @example 3
@@ -18460,6 +18830,12 @@ export interface components {
              * @default false
              */
             confirmOutsideAccess: boolean;
+            /** @description Working time and waiting together, only for the order on Home; moves no date. Null leaves it unset (`spec-tasks.md` section 1, TA-AC19). */
+            needsAbout?: components["schemas"]["TaskNeedsAbout"] | null;
+            /** @description Optional task group ID to place the new task in (`TR12`). Null leaves it ungrouped. */
+            groupId?: components["schemas"]["Id"] | null;
+            /** @description Complete list of task IDs this task starts after (at most 10; `TR13`). Null or empty leaves it empty. */
+            startsAfterTaskIds?: components["schemas"]["Id"][] | null;
         };
         /**
          * @example {
@@ -18489,6 +18865,14 @@ export interface components {
              * @default false
              */
             confirmOutsideAccess: boolean;
+            /** @description Updated duration estimate, or null to clear (`spec-tasks.md` section 1, TA-AC19). */
+            needsAbout?: components["schemas"]["TaskNeedsAbout"] | null;
+            /** @description Move the task into this task group, or null to remove it from its group (`TR12`). */
+            groupId?: components["schemas"]["Id"] | null;
+            /** @description Replacement list of all task IDs this task starts after (always the whole list, at most 10; null or empty clears it; `TR13`). */
+            startsAfterTaskIds?: components["schemas"]["Id"][] | null;
+            /** @description On a task group, whether each child task starts after the one before it (`TR13`). */
+            inOrder?: boolean;
         };
         /**
          * @example {
@@ -18505,7 +18889,7 @@ export interface components {
             blocks: boolean;
         };
         /**
-         * @description Request body to mark a normal task `done` (`spec-tasks.md` sections 1–3, TR4.3, TR7, TA-AC01, TA-AC09).
+         * @description Request body to mark a normal task `done` (`spec-tasks.md` sections 1–3, TR4.3, TR7, TR12.1, TA-AC01, TA-AC09).
          * @example {
          *       "completionDate": "2026-10-08"
          *     }
@@ -18516,6 +18900,11 @@ export interface components {
              * @example 2026-10-08
              */
             completionDate?: components["schemas"]["CalendarDate"] | null;
+            /**
+             * @description When completing a task group that has open child tasks, `true` finishes them too. Omitting this or sending `false` on a group with open tasks returns 409 `group_has_open_tasks` with `openTaskCount` (`TR12.1`).
+             * @example true
+             */
+            finishGroupTasks?: boolean;
         };
         /** @description Returns `TaskItem` when applied (`dryRun=false`), or `ChangePreview` when previewing (`?dryRun=true`; D35). */
         TaskItemOrPreviewResponse: components["schemas"]["TaskItem"] | components["schemas"]["ChangePreview"];
@@ -18584,6 +18973,352 @@ export interface components {
         };
         /** @description Returns `DeleteProjectTaskResponse` when deleted (`dryRun=false`), or `ChangePreview` when previewing (`?dryRun=true`; D35). */
         DeleteProjectTaskOrPreviewResponse: components["schemas"]["DeleteProjectTaskResponse"] | components["schemas"]["ChangePreview"];
+        /**
+         * @example {
+         *       "groupKey": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660",
+         *       "count": 4,
+         *       "taskGroup": {
+         *         "inOrder": true,
+         *         "total": 4,
+         *         "done": 2
+         *       },
+         *       "group": {
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660",
+         *         "code": "T-10",
+         *         "name": "Release launch checklist",
+         *         "status": "open"
+         *       }
+         *     }
+         */
+        TaskGroupCountItem: components["schemas"]["GroupCountItem"] & {
+            /** @description Task group summary when `groupBy=taskGroup` and this bucket is a task group, or null otherwise (`spec-tasks.md` TR12). */
+            taskGroup?: components["schemas"]["TaskGroupSummary"] | null;
+            /** @description Task group reference (`id`, `code`, `name`, `status`) when `groupBy=taskGroup` and this bucket is a task group, or null otherwise (`spec-tasks.md` TR12). */
+            group?: components["schemas"]["TaskDependencyRef"] | null;
+        };
+        /**
+         * @example {
+         *       "groupTasks": "keep",
+         *       "basedOnVersion": 7,
+         *       "decisions": []
+         *     }
+         */
+        DeleteProjectTaskRequest: components["schemas"]["ApplyChangeRequest"] & {
+            /**
+             * @description When deleting a task group that has child tasks, `delete` deletes them too and `keep` keeps them ungrouped. Omitting this on a group with tasks returns 409 `group_has_tasks` with `taskCount` (`TR12.5`).
+             * @example keep
+             * @enum {string}
+             */
+            groupTasks?: "delete" | "keep";
+        };
+        /**
+         * @description Child task created together with its task group in `createTaskGroup` (`spec-tasks.md` TR12, D33).
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *       "name": "Configure redirect URLs",
+         *       "notes": "- [ ] Add production callback\n- [ ] Add staging callback",
+         *       "dueDate": "2026-10-08",
+         *       "assigneePersonId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950",
+         *       "needsAbout": "min30"
+         *     }
+         */
+        TaskGroupChildInput: {
+            /** @description Client-generated UUIDv7 identifier (D33). */
+            id: components["schemas"]["Id"];
+            /** @example Configure redirect URLs */
+            name: string;
+            /**
+             * @example - [ ] Add production callback
+             *     - [ ] Add staging callback
+             */
+            notes?: string | null;
+            dueDate?: components["schemas"]["CalendarDate"] | null;
+            assigneePersonId?: components["schemas"]["Id"] | null;
+            needsAbout?: components["schemas"]["TaskNeedsAbout"] | null;
+        };
+        /**
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660",
+         *       "name": "Release Apple Sign In",
+         *       "notes": null,
+         *       "link": null,
+         *       "dueDate": "2026-10-12",
+         *       "assigneePersonId": null,
+         *       "linkedItem": {
+         *         "kind": "feature",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a601"
+         *       },
+         *       "blocks": false,
+         *       "private": false,
+         *       "confirmOutsideAccess": false,
+         *       "needsAbout": null,
+         *       "startsAfterTaskIds": [],
+         *       "inOrder": true,
+         *       "tasks": [
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *           "name": "Configure redirect URLs",
+         *           "notes": "- [ ] Add production callback\n- [ ] Add staging callback",
+         *           "dueDate": "2026-10-08",
+         *           "assigneePersonId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950",
+         *           "needsAbout": "min30"
+         *         }
+         *       ]
+         *     }
+         */
+        CreateTaskGroupRequest: components["schemas"]["ApplyChangeRequest"] & {
+            /** @description Client-generated UUIDv7 identifier for the group task (D33). */
+            id: components["schemas"]["Id"];
+            /** @example Release Apple Sign In */
+            name: string;
+            notes?: string | null;
+            link?: components["schemas"]["FeatureWebLink"] | null;
+            dueDate?: components["schemas"]["CalendarDate"] | null;
+            assigneePersonId?: components["schemas"]["Id"] | null;
+            linkedItem?: components["schemas"]["TaskLinkedItemInput"] | null;
+            /** @default false */
+            blocks: boolean;
+            /** @default false */
+            private: boolean;
+            /** @default false */
+            confirmOutsideAccess: boolean;
+            needsAbout?: components["schemas"]["TaskNeedsAbout"] | null;
+            /** @description Complete list of task IDs this group starts after (at most 10; `TR13`). */
+            startsAfterTaskIds?: components["schemas"]["Id"][] | null;
+            /**
+             * @description When true, each child task starts after the one before it (`TR13`).
+             * @default false
+             */
+            inOrder: boolean;
+            /**
+             * @description Child tasks to create inside the group in display order (0 to 50; `TR12`).
+             * @default []
+             */
+            tasks: components["schemas"]["TaskGroupChildInput"][];
+        };
+        /**
+         * @description A task group together with its ordered child tasks (`spec-tasks.md` TR12).
+         * @example {
+         *       "group": {
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660",
+         *         "code": "T-30",
+         *         "kind": "normal",
+         *         "name": "Release Apple Sign In",
+         *         "notes": null,
+         *         "link": null,
+         *         "dueDate": "2026-10-12",
+         *         "assignee": null,
+         *         "linkedItem": {
+         *           "kind": "feature",
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a601",
+         *           "code": "F-12",
+         *           "name": "Apple Sign In"
+         *         },
+         *         "blocks": false,
+         *         "private": false,
+         *         "createdBy": {
+         *           "userId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *           "displayName": "Alex Morgan"
+         *         },
+         *         "status": "open",
+         *         "completionDate": null,
+         *         "overdueWorkingDays": 0,
+         *         "canGrantAssigneeAccess": false,
+         *         "actionKind": null,
+         *         "requestText": null,
+         *         "assigneeUsers": [],
+         *         "choices": [],
+         *         "answer": null,
+         *         "autoAnswerAt": null,
+         *         "createdOn": "2026-10-01",
+         *         "updatedOn": "2026-10-01",
+         *         "allowedActions": [
+         *           {
+         *             "action": "edit",
+         *             "allowed": true,
+         *             "reasonCode": null,
+         *             "reason": null
+         *           },
+         *           {
+         *             "action": "editGroup",
+         *             "allowed": true,
+         *             "reasonCode": null,
+         *             "reason": null
+         *           },
+         *           {
+         *             "action": "useAgain",
+         *             "allowed": true,
+         *             "reasonCode": null,
+         *             "reason": null
+         *           },
+         *           {
+         *             "action": "done",
+         *             "allowed": true,
+         *             "reasonCode": null,
+         *             "reason": null
+         *           },
+         *           {
+         *             "action": "delete",
+         *             "allowed": true,
+         *             "reasonCode": null,
+         *             "reason": null
+         *           }
+         *         ],
+         *         "version": 1,
+         *         "needsAbout": null,
+         *         "group": null,
+         *         "groupPosition": null,
+         *         "taskGroup": {
+         *           "inOrder": true,
+         *           "total": 1,
+         *           "done": 0
+         *         },
+         *         "steps": null,
+         *         "startsAfter": [],
+         *         "waitsFor": []
+         *       },
+         *       "tasks": [
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *           "code": "T-31",
+         *           "kind": "normal",
+         *           "name": "Configure redirect URLs",
+         *           "notes": "- [ ] Add production callback\n- [ ] Add staging callback",
+         *           "link": null,
+         *           "dueDate": "2026-10-08",
+         *           "assignee": {
+         *             "kind": "person",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950",
+         *             "code": null,
+         *             "name": "Priya Nair"
+         *           },
+         *           "linkedItem": null,
+         *           "blocks": false,
+         *           "private": false,
+         *           "createdBy": {
+         *             "userId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *             "displayName": "Alex Morgan"
+         *           },
+         *           "status": "open",
+         *           "completionDate": null,
+         *           "overdueWorkingDays": 0,
+         *           "canGrantAssigneeAccess": false,
+         *           "actionKind": null,
+         *           "requestText": null,
+         *           "assigneeUsers": [],
+         *           "choices": [],
+         *           "answer": null,
+         *           "autoAnswerAt": null,
+         *           "createdOn": "2026-10-01",
+         *           "updatedOn": "2026-10-01",
+         *           "allowedActions": [
+         *             {
+         *               "action": "edit",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             },
+         *             {
+         *               "action": "tickStep",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             },
+         *             {
+         *               "action": "done",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             },
+         *             {
+         *               "action": "delete",
+         *               "allowed": true,
+         *               "reasonCode": null,
+         *               "reason": null
+         *             }
+         *           ],
+         *           "version": 1,
+         *           "needsAbout": "min30",
+         *           "group": {
+         *             "kind": "task",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a660",
+         *             "code": "T-30",
+         *             "name": "Release Apple Sign In"
+         *           },
+         *           "groupPosition": 1,
+         *           "taskGroup": null,
+         *           "steps": {
+         *             "total": 2,
+         *             "done": 0
+         *           },
+         *           "startsAfter": [],
+         *           "waitsFor": []
+         *         }
+         *       ]
+         *     }
+         */
+        TaskGroupResponse: {
+            group: components["schemas"]["TaskItem"];
+            /** @description Child tasks in display order. */
+            tasks: components["schemas"]["TaskItem"][];
+        };
+        /** @description Returns `TaskGroupResponse` when created (`dryRun=false`), or `ChangePreview` when previewing (`?dryRun=true`; D35). */
+        TaskGroupOrPreviewResponse: components["schemas"]["TaskGroupResponse"] | components["schemas"]["ChangePreview"];
+        /**
+         * @description Request body to reorder all child tasks inside a task group (`PUT .../tasks/{taskId}/group-order`; `spec-tasks.md` TR12, TR13).
+         * @example {
+         *       "taskIds": [
+         *         "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *         "01923f6e-5c42-7a1a-96e5-4d2c8fb6a672"
+         *       ]
+         *     }
+         */
+        ReorderTaskGroupRequest: {
+            /** @description Complete ordered list of child task IDs in their new display order. */
+            taskIds: components["schemas"]["Id"][];
+        };
+        /**
+         * @description Request body to duplicate a task group with its tasks, order, `inOrder`, steps (unticked), and `needsAbout`, clearing dates and assignees (`spec-tasks.md` TR12.6, TA-AC17, D33).
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a690",
+         *       "name": "Release Passkeys"
+         *     }
+         */
+        UseTaskGroupAgainRequest: {
+            /** @description Client-generated UUIDv7 identifier for the new task group (D33). */
+            id: components["schemas"]["Id"];
+            /**
+             * @description Optional name for the copied group (defaults to the source group's name).
+             * @example Release Passkeys
+             */
+            name?: string | null;
+        };
+        /**
+         * @description Toggle a single checklist line (`- [ ]` / `- [x]`) in a task's `notes` (`spec-tasks.md` TR11, TA-AC13, TA-AC14).
+         *     Uses the same three fields and moved-line rules as `UpdateFeatureSpecRequest.tick`: only valid on a checklist line (otherwise 422 `validation_error`). If the line moved, finds it by exact text when that text appears exactly once; otherwise returns 409 `step_changed`.
+         * @example {
+         *       "line": 1,
+         *       "lineText": "- [ ] Add production callback",
+         *       "checked": true
+         *     }
+         */
+        TickTaskStepRequest: {
+            /**
+             * @description 1-based line number in `notes`.
+             * @example 1
+             */
+            line: number;
+            /**
+             * @description That line's full text as the client sees it.
+             * @example - [ ] Add production callback
+             */
+            lineText: string;
+            /**
+             * @description Target checked state (`true` for `- [x]`, `false` for `- [ ]`).
+             * @example true
+             */
+            checked: boolean;
+        };
         /**
          * @example {
          *       "choice": "releaseAndFinish",
@@ -18663,7 +19398,14 @@ export interface components {
          *         "code": "MBA01",
          *         "name": "Mobile Banking App"
          *       },
-         *       "version": 1
+         *       "version": 1,
+         *       "needsAbout": null,
+         *       "group": null,
+         *       "groupPosition": null,
+         *       "taskGroup": null,
+         *       "steps": null,
+         *       "startsAfter": [],
+         *       "waitsFor": []
          *     }
          */
         WorkspaceActionTaskItem: components["schemas"]["TaskItem"] & {
@@ -18738,7 +19480,14 @@ export interface components {
          *             "code": "MBA01",
          *             "name": "Mobile Banking App"
          *           },
-         *           "version": 1
+         *           "version": 1,
+         *           "needsAbout": null,
+         *           "group": null,
+         *           "groupPosition": null,
+         *           "taskGroup": null,
+         *           "steps": null,
+         *           "startsAfter": [],
+         *           "waitsFor": []
          *         }
          *       ],
          *       "nextCursor": null,
@@ -26335,7 +27084,14 @@ export interface components {
          *           "code": "MBA01",
          *           "name": "Mobile Banking App"
          *         },
-         *         "version": 1
+         *         "version": 1,
+         *         "needsAbout": null,
+         *         "group": null,
+         *         "groupPosition": null,
+         *         "taskGroup": null,
+         *         "steps": null,
+         *         "startsAfter": [],
+         *         "waitsFor": []
          *       },
          *       "redHealthReason": null,
          *       "codeSuggestion": null,
@@ -26449,7 +27205,14 @@ export interface components {
          *               "code": "MBA01",
          *               "name": "Mobile Banking App"
          *             },
-         *             "version": 1
+         *             "version": 1,
+         *             "needsAbout": null,
+         *             "group": null,
+         *             "groupPosition": null,
+         *             "taskGroup": null,
+         *             "steps": null,
+         *             "startsAfter": [],
+         *             "waitsFor": []
          *           },
          *           "redHealthReason": null,
          *           "codeSuggestion": null,
@@ -26553,7 +27316,14 @@ export interface components {
          *                   "code": "MBA01",
          *                   "name": "Mobile Banking App"
          *                 },
-         *                 "version": 1
+         *                 "version": 1,
+         *                 "needsAbout": null,
+         *                 "group": null,
+         *                 "groupPosition": null,
+         *                 "taskGroup": null,
+         *                 "steps": null,
+         *                 "startsAfter": [],
+         *                 "waitsFor": []
          *               },
          *               "redHealthReason": null,
          *               "codeSuggestion": null,
@@ -26730,7 +27500,14 @@ export interface components {
          *                     "code": "MBA01",
          *                     "name": "Mobile Banking App"
          *                   },
-         *                   "version": 1
+         *                   "version": 1,
+         *                   "needsAbout": null,
+         *                   "group": null,
+         *                   "groupPosition": null,
+         *                   "taskGroup": null,
+         *                   "steps": null,
+         *                   "startsAfter": [],
+         *                   "waitsFor": []
          *                 },
          *                 "redHealthReason": null,
          *                 "codeSuggestion": null,
@@ -26864,7 +27641,14 @@ export interface components {
          *               "code": "MBA01",
          *               "name": "Mobile Banking App"
          *             },
-         *             "version": 1
+         *             "version": 1,
+         *             "needsAbout": null,
+         *             "group": null,
+         *             "groupPosition": null,
+         *             "taskGroup": null,
+         *             "steps": null,
+         *             "startsAfter": [],
+         *             "waitsFor": []
          *           },
          *           "redHealthReason": null,
          *           "codeSuggestion": null,
@@ -26881,6 +27665,595 @@ export interface components {
             /** @example 1 */
             totalCount: number;
             items: components["schemas"]["NeedsYouItem"][];
+        };
+        /**
+         * @description Kind of entry in Up next (`spec-app-shell.md` FR-10.1).
+         * @example task
+         * @enum {string}
+         */
+        UpNextItemKind: "task" | "track" | "answer" | "dependency";
+        /**
+         * @description The five ordering places of Up next (`spec-app-shell.md` FR-10.3).
+         * @example byDay
+         * @enum {string}
+         */
+        UpNextRule: "putFirst" | "lateAndHolding" | "answerHolding" | "byDay" | "noDate";
+        /**
+         * @description Tells the app which rows may be shown large (`spec-app-shell.md` FR-10.5).
+         * @example today
+         * @enum {string}
+         */
+        UpNextCritical: "today" | "thisWeek";
+        /**
+         * @description Checklist progress on an Up next task, including the next open step text (`spec-tasks.md` TR11).
+         * @example {
+         *       "total": 6,
+         *       "done": 2,
+         *       "next": "Add staging callback"
+         *     }
+         */
+        UpNextStepsSummary: {
+            /** @example 6 */
+            total: number;
+            /** @example 2 */
+            done: number;
+            /**
+             * @description Text of the next open step, or null when every step is ticked.
+             * @example Add staging callback
+             */
+            next: string | null;
+        };
+        /**
+         * @description Open item holding back a Waiting for entry (`spec-app-shell.md` FR-6.6).
+         * @example {
+         *       "item": {
+         *         "kind": "task",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a669",
+         *         "code": "T-11",
+         *         "name": "Prepare staging credentials"
+         *       },
+         *       "person": {
+         *         "kind": "person",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950",
+         *         "code": null,
+         *         "name": "Priya Nair"
+         *       },
+         *       "dueDate": "2026-10-08"
+         *     }
+         */
+        UpNextWaitsForItem: {
+            item: components["schemas"]["ItemReference"];
+            person: components["schemas"]["ItemReference"] | null;
+            dueDate: components["schemas"]["CalendarDate"] | null;
+        };
+        /**
+         * @description Compact task metadata on an `UpNextItem`. Intentionally omits `notes`; the panel loads the task.
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670",
+         *       "private": false,
+         *       "group": null,
+         *       "version": 1,
+         *       "allowedActions": [
+         *         {
+         *           "action": "done",
+         *           "allowed": true,
+         *           "reasonCode": null,
+         *           "reason": null
+         *         }
+         *       ]
+         *     }
+         */
+        UpNextTaskDetails: {
+            id: components["schemas"]["Id"];
+            /** @example false */
+            private: boolean;
+            group: components["schemas"]["ItemReference"] | null;
+            /**
+             * Format: int64
+             * @example 1
+             */
+            readonly version: number;
+            allowedActions: components["schemas"]["AllowedAction"][];
+        };
+        /**
+         * @description Pipeline track metadata on an `UpNextItem` (`spec-app-shell.md` FR-10.1).
+         * @example {
+         *       "item": {
+         *         "kind": "feature",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a601",
+         *         "code": "F-12",
+         *         "name": "Apple Sign In"
+         *       },
+         *       "trackId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a981",
+         *       "name": "Backend Dev",
+         *       "level": "inProgress",
+         *       "label": "In Progress",
+         *       "nextLevel": "inReview",
+         *       "nextLabel": "In Review",
+         *       "version": 1,
+         *       "allowedActions": [
+         *         {
+         *           "action": "editProgress",
+         *           "allowed": true,
+         *           "reasonCode": null,
+         *           "reason": null
+         *         }
+         *       ]
+         *     }
+         */
+        UpNextTrackDetails: {
+            /** @description Feature or release owning this track row. */
+            item: components["schemas"]["ItemReference"];
+            trackId: components["schemas"]["Id"];
+            /** @example Backend Dev */
+            name: string;
+            level: components["schemas"]["TrackLevel"];
+            /** @example In Progress */
+            label: string;
+            nextLevel: components["schemas"]["TrackLevel"] | null;
+            /** @example In Review */
+            nextLabel: string | null;
+            /**
+             * Format: int64
+             * @example 1
+             */
+            readonly version: number;
+            allowedActions: components["schemas"]["AllowedAction"][];
+        };
+        /**
+         * @description External dependency metadata on an `UpNextItem` (`spec-app-shell.md` FR-10.1).
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a650",
+         *       "version": 1,
+         *       "allowedActions": [
+         *         {
+         *           "action": "chase",
+         *           "allowed": true,
+         *           "reasonCode": null,
+         *           "reason": null
+         *         },
+         *         {
+         *           "action": "resolve",
+         *           "allowed": true,
+         *           "reasonCode": null,
+         *           "reason": null
+         *         }
+         *       ]
+         *     }
+         */
+        UpNextDependencyDetails: {
+            id: components["schemas"]["Id"];
+            /**
+             * Format: int64
+             * @example 1
+             */
+            readonly version: number;
+            allowedActions: components["schemas"]["AllowedAction"][];
+        };
+        /**
+         * @description Single entry in the caller's cross-workspace Up next or Waiting for list (`spec-app-shell.md` FR-6.6, FR-10).
+         * @example {
+         *       "kind": "task",
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670",
+         *       "workspace": {
+         *         "kind": "workspace",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *         "code": null,
+         *         "name": "Alex's workspace"
+         *       },
+         *       "project": {
+         *         "kind": "project",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800",
+         *         "code": "MBA01",
+         *         "name": "Mobile Banking App"
+         *       },
+         *       "code": "T-12",
+         *       "title": "Provision production Apple Sign In service ID",
+         *       "rule": "byDay",
+         *       "reason": "Last day to start is today.",
+         *       "late": false,
+         *       "critical": "today",
+         *       "lastStartDate": "2026-10-08",
+         *       "dueDate": "2026-10-08",
+         *       "holdsCount": 1,
+         *       "needsAbout": "hour2",
+         *       "needsAboutEstimate": null,
+         *       "steps": null,
+         *       "waitsFor": [],
+         *       "task": {
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670",
+         *         "private": false,
+         *         "group": null,
+         *         "version": 1,
+         *         "allowedActions": [
+         *           {
+         *             "action": "done",
+         *             "allowed": true,
+         *             "reasonCode": null,
+         *             "reason": null
+         *           }
+         *         ]
+         *       },
+         *       "track": null,
+         *       "dependency": null,
+         *       "answer": null
+         *     }
+         */
+        UpNextItem: {
+            kind: components["schemas"]["UpNextItemKind"];
+            /**
+             * @description Stable identifier (for a track, the ID of its row).
+             * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a670
+             */
+            id: string;
+            workspace: components["schemas"]["ItemReference"];
+            project: components["schemas"]["ItemReference"] | null;
+            /** @example T-12 */
+            code: string | null;
+            /** @example Provision production Apple Sign In service ID */
+            title: string;
+            rule: components["schemas"]["UpNextRule"];
+            /**
+             * @description One English line made by the server explaining why this item stands here (`FR-10.4`).
+             * @example Last day to start is today.
+             */
+            reason: string;
+            /** @example false */
+            late: boolean;
+            critical: components["schemas"]["UpNextCritical"] | null;
+            lastStartDate: components["schemas"]["CalendarDate"] | null;
+            dueDate: components["schemas"]["CalendarDate"] | null;
+            /**
+             * @description Number of items waiting for this item.
+             * @example 1
+             */
+            holdsCount: number;
+            needsAbout: components["schemas"]["TaskNeedsAbout"] | null;
+            /** @description AI duration guess; null when AI is off or `needsAbout` is already typed (`spec-ai.md` FR-20). */
+            needsAboutEstimate: components["schemas"]["TaskNeedsAbout"] | null;
+            steps: components["schemas"]["UpNextStepsSummary"] | null;
+            /** @description Populated only in `listMyWaitingFor`; empty in `getMyUpNext`. */
+            waitsFor: components["schemas"]["UpNextWaitsForItem"][];
+            task: components["schemas"]["UpNextTaskDetails"] | null;
+            track: components["schemas"]["UpNextTrackDetails"] | null;
+            dependency: components["schemas"]["UpNextDependencyDetails"] | null;
+            /** @description Answer payload when `kind` is `answer`; never of kind `redHealth`. */
+            answer: components["schemas"]["NeedsYouItem"] | null;
+        };
+        /**
+         * @description Finished work of the caller since midnight in the requested `timeZone`, over all active workspaces, even when `workspaceId` filters the list (`spec-app-shell.md` FR-10.12, `spec-audit-export.md` AL7).
+         * @example {
+         *       "mine": 3,
+         *       "byAgents": 1
+         *     }
+         */
+        UpNextDoneToday: {
+            /**
+             * @description Items finished directly by the caller today.
+             * @example 3
+             */
+            mine: number;
+            /**
+             * @description Items finished on the caller's behalf via an MCP key today.
+             * @example 1
+             */
+            byAgents: number;
+        };
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "kind": "task",
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670",
+         *           "workspace": {
+         *             "kind": "workspace",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *             "code": null,
+         *             "name": "Alex's workspace"
+         *           },
+         *           "project": {
+         *             "kind": "project",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800",
+         *             "code": "MBA01",
+         *             "name": "Mobile Banking App"
+         *           },
+         *           "code": "T-12",
+         *           "title": "Provision production Apple Sign In service ID",
+         *           "rule": "byDay",
+         *           "reason": "Last day to start is today.",
+         *           "late": false,
+         *           "critical": "today",
+         *           "lastStartDate": "2026-10-08",
+         *           "dueDate": "2026-10-08",
+         *           "holdsCount": 1,
+         *           "needsAbout": "hour2",
+         *           "needsAboutEstimate": null,
+         *           "steps": null,
+         *           "waitsFor": [],
+         *           "task": {
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670",
+         *             "private": false,
+         *             "group": null,
+         *             "version": 1,
+         *             "allowedActions": [
+         *               {
+         *                 "action": "done",
+         *                 "allowed": true,
+         *                 "reasonCode": null,
+         *                 "reason": null
+         *               }
+         *             ]
+         *           },
+         *           "track": null,
+         *           "dependency": null,
+         *           "answer": null
+         *         }
+         *       ],
+         *       "nextCursor": null,
+         *       "totalCount": 1,
+         *       "criticalCount": 1,
+         *       "waitingCount": 0,
+         *       "notTodayCount": 0,
+         *       "putFirst": [
+         *         {
+         *           "workspaceId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *           "kind": "task",
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+         *         }
+         *       ],
+         *       "doneToday": {
+         *         "mine": 3,
+         *         "byAgents": 1
+         *       },
+         *       "asOf": "2026-10-08T09:00:00Z"
+         *     }
+         */
+        MyUpNextResponse: components["schemas"]["PagedResponse"] & {
+            items: components["schemas"]["UpNextItem"][];
+            /** @example null */
+            nextCursor: string | null;
+            /** @example 1 */
+            totalCount: number;
+            /**
+             * @description Items critical today (`FR-10.10`).
+             * @example 1
+             */
+            criticalCount: number;
+            /** @example 0 */
+            waitingCount: number;
+            /** @example 0 */
+            notTodayCount: number;
+            /** @description The caller's full saved Put first list in order, including items that are hidden today, waiting, or in another workspace than the filter (`FR-10.6`). */
+            putFirst: components["schemas"]["UpNextItemRef"][];
+            doneToday: components["schemas"]["UpNextDoneToday"];
+            asOf: components["schemas"]["Moment"];
+        };
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "kind": "task",
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *           "workspace": {
+         *             "kind": "workspace",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *             "code": null,
+         *             "name": "Alex's workspace"
+         *           },
+         *           "project": {
+         *             "kind": "project",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800",
+         *             "code": "MBA01",
+         *             "name": "Mobile Banking App"
+         *           },
+         *           "code": "T-31",
+         *           "title": "Configure redirect URLs",
+         *           "rule": "byDay",
+         *           "reason": "Waiting for T-11.",
+         *           "late": false,
+         *           "critical": null,
+         *           "lastStartDate": "2026-10-09",
+         *           "dueDate": "2026-10-12",
+         *           "holdsCount": 0,
+         *           "needsAbout": "min30",
+         *           "needsAboutEstimate": null,
+         *           "steps": null,
+         *           "waitsFor": [
+         *             {
+         *               "item": {
+         *                 "kind": "task",
+         *                 "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a669",
+         *                 "code": "T-11",
+         *                 "name": "Prepare staging credentials"
+         *               },
+         *               "person": {
+         *                 "kind": "person",
+         *                 "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a950",
+         *                 "code": null,
+         *                 "name": "Priya Nair"
+         *               },
+         *               "dueDate": "2026-10-08"
+         *             }
+         *           ],
+         *           "task": {
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a671",
+         *             "private": false,
+         *             "group": null,
+         *             "version": 1,
+         *             "allowedActions": [
+         *               {
+         *                 "action": "done",
+         *                 "allowed": true,
+         *                 "reasonCode": null,
+         *                 "reason": null
+         *               }
+         *             ]
+         *           },
+         *           "track": null,
+         *           "dependency": null,
+         *           "answer": null
+         *         }
+         *       ],
+         *       "nextCursor": null,
+         *       "totalCount": 1,
+         *       "asOf": "2026-10-08T09:00:00Z"
+         *     }
+         */
+        MyWaitingForResponse: components["schemas"]["PagedResponse"] & {
+            items: components["schemas"]["UpNextItem"][];
+            /** @example null */
+            nextCursor: string | null;
+            /** @example 1 */
+            totalCount: number;
+            asOf: components["schemas"]["Moment"];
+        };
+        /**
+         * @description Reference to an item in Up next (`workspaceId`, `kind`, `id`).
+         * @example {
+         *       "workspaceId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *       "kind": "task",
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+         *     }
+         */
+        UpNextItemRef: {
+            workspaceId: components["schemas"]["Id"];
+            kind: components["schemas"]["UpNextItemKind"];
+            /** @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a670 */
+            id: string;
+        };
+        /**
+         * @description Full ordered list of items the caller puts first in Up next (at most 50; empty list clears all; `spec-app-shell.md` FR-10.6).
+         * @example {
+         *       "items": [
+         *         {
+         *           "workspaceId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *           "kind": "task",
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+         *         }
+         *       ]
+         *     }
+         */
+        SetMyUpNextFirstRequest: {
+            items: components["schemas"]["UpNextItemRef"][];
+        };
+        /**
+         * @description Saved Put first list for the caller.
+         * @example {
+         *       "items": [
+         *         {
+         *           "workspaceId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *           "kind": "task",
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670"
+         *         }
+         *       ]
+         *     }
+         */
+        MyUpNextFirstResponse: {
+            items: components["schemas"]["UpNextItemRef"][];
+        };
+        /**
+         * @description Hides an item from the caller's Up next until next morning in `timeZone` (`spec-app-shell.md` FR-10.6).
+         * @example {
+         *       "workspaceId": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *       "kind": "task",
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a670",
+         *       "timeZone": "Asia/Colombo"
+         *     }
+         */
+        HideFromUpNextTodayRequest: {
+            workspaceId: components["schemas"]["Id"];
+            kind: components["schemas"]["UpNextItemKind"];
+            /** @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a670 */
+            id: string;
+            /**
+             * @description Caller's IANA time zone.
+             * @example Asia/Colombo
+             */
+            timeZone: string;
+        };
+        /**
+         * @description Confirmation returning the UTC moment when the hidden item reappears in Up next.
+         * @example {
+         *       "until": "2026-10-09T00:30:00Z"
+         *     }
+         */
+        HideFromUpNextTodayResponse: {
+            until: components["schemas"]["Moment"];
+        };
+        /**
+         * @example {
+         *       "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800",
+         *       "code": "MBA01",
+         *       "name": "Mobile Banking App",
+         *       "status": "inProgress",
+         *       "program": {
+         *         "kind": "program",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a850",
+         *         "code": "DBL01",
+         *         "name": "Digital Banking Launch"
+         *       },
+         *       "health": {
+         *         "colour": "amber",
+         *         "firstReason": "Dependency D-3 (Payment gateway sandbox credentials) is 2 working days overdue."
+         *       },
+         *       "targetEnd": "2026-12-15",
+         *       "expectedFinish": "2026-12-12",
+         *       "createdOn": "2026-10-01",
+         *       "updatedOn": "2026-10-23",
+         *       "builtPercent": 50,
+         *       "deliveredPercent": 25,
+         *       "version": 1,
+         *       "workspace": {
+         *         "kind": "workspace",
+         *         "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *         "code": null,
+         *         "name": "Alex's workspace"
+         *       }
+         *     }
+         */
+        MyHomeProjectItem: components["schemas"]["HomeMyProjectItem"] & {
+            workspace: components["schemas"]["ItemReference"];
+        };
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a800",
+         *           "code": "MBA01",
+         *           "name": "Mobile Banking App",
+         *           "status": "inProgress",
+         *           "program": {
+         *             "kind": "program",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a850",
+         *             "code": "DBL01",
+         *             "name": "Digital Banking Launch"
+         *           },
+         *           "health": {
+         *             "colour": "amber",
+         *             "firstReason": "Dependency D-3 (Payment gateway sandbox credentials) is 2 working days overdue."
+         *           },
+         *           "targetEnd": "2026-12-15",
+         *           "expectedFinish": "2026-12-12",
+         *           "createdOn": "2026-10-01",
+         *           "updatedOn": "2026-10-23",
+         *           "builtPercent": 50,
+         *           "deliveredPercent": 25,
+         *           "version": 1,
+         *           "workspace": {
+         *             "kind": "workspace",
+         *             "id": "01923f6e-5c42-7a1a-96e5-4d2c8fb6a100",
+         *             "code": null,
+         *             "name": "Alex's workspace"
+         *           }
+         *         }
+         *       ],
+         *       "nextCursor": null
+         *     }
+         */
+        MyHomeProjectsResponse: components["schemas"]["PagedResponse"] & {
+            items: components["schemas"]["MyHomeProjectItem"][];
+            /** @example null */
+            nextCursor: string | null;
         };
         /**
          * @description Kind of item that can be pinned in the workspace sidebar (`project` or `program`; `spec-app-shell.md` FR-6.4, AS-AC06).
@@ -28177,7 +29550,8 @@ export interface components {
          *       "ask": true,
          *       "viewsAndReports": true,
          *       "insights": true,
-         *       "codeMatch": true
+         *       "codeMatch": true,
+         *       "taskEstimate": true
          *     }
          */
         WorkspaceAiFeatures: {
@@ -28216,6 +29590,11 @@ export interface components {
              * @example true
              */
             codeMatch: boolean;
+            /**
+             * @description Whether AI task duration estimates on Home are enabled (`spec-ai.md` FR-20).
+             * @example true
+             */
+            taskEstimate: boolean;
         };
         /**
          * @description Partial update of AI feature groups enabled in the workspace. Only supplied fields are changed.
@@ -28259,6 +29638,11 @@ export interface components {
              * @example true
              */
             codeMatch?: boolean;
+            /**
+             * @description Whether AI task duration estimates on Home are enabled (`spec-ai.md` FR-20).
+             * @example true
+             */
+            taskEstimate?: boolean;
         };
         /**
          * @description Workspace AI configuration (`spec-ai.md` FR-14.1).
@@ -28279,7 +29663,8 @@ export interface components {
          *         "ask": true,
          *         "viewsAndReports": true,
          *         "insights": true,
-         *         "codeMatch": true
+         *         "codeMatch": true,
+         *         "taskEstimate": true
          *       },
          *       "monthlyCapCredits": 500
          *     }
@@ -28320,7 +29705,8 @@ export interface components {
          *           "ask": true,
          *           "viewsAndReports": true,
          *           "insights": true,
-         *           "codeMatch": true
+         *           "codeMatch": true,
+         *           "taskEstimate": true
          *         },
          *         "monthlyCapCredits": 500
          *       },
@@ -28576,11 +29962,11 @@ export interface components {
          */
         AiGrantSource: "code" | "admin" | "purchase" | "stripe" | "apple";
         /**
-         * @description AI job kind recorded on a credit usage entry (`spec-ai.md`). `link_match` is pull request matching.
+         * @description AI job kind recorded on a credit usage entry (`spec-ai.md`). `link_match` is pull request matching. `task_estimate` guesses how long a task takes (`spec-ai.md` FR-20).
          * @example ask
          * @enum {string}
          */
-        AiJob: "fill" | "check" | "spec_draft" | "classify" | "extract_pre" | "capture" | "capture_file" | "transcribe" | "ask" | "link_match" | "insight" | "report_layout" | "report_text";
+        AiJob: "fill" | "check" | "spec_draft" | "classify" | "extract_pre" | "capture" | "capture_file" | "transcribe" | "ask" | "link_match" | "insight" | "report_layout" | "report_text" | "task_estimate";
         /**
          * @description Preferred AI engine order on macOS (`auto`, `apple_first`, or `cloud_first`).
          * @example auto
@@ -32537,6 +33923,21 @@ export interface components {
          */
         PageCursorQueryParameter: string;
         /**
+         * @description Optional workspace ID in UUIDv7 format to restrict results to a single active workspace (`spec-app-shell.md` FR-10.9).
+         * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a100
+         */
+        UpNextWorkspaceIdQueryParameter: components["schemas"]["Id"];
+        /**
+         * @description Caller's IANA time zone used for today, this week, last start date, and Not today boundaries (`spec-app-shell.md` FR-10.2, FR-10.6). An unknown zone returns 422 `validation_error`.
+         * @example Asia/Colombo
+         */
+        UpNextTimeZoneQueryParameter: string;
+        /**
+         * @description Maximum number of items to return in a page. Default is 20, maximum is 200 (`spec-app-shell.md` FR-10.9).
+         * @example 20
+         */
+        UpNextLimitQueryParameter: number;
+        /**
          * @description When true, returns only unread notifications (FR-6.13).
          * @example false
          */
@@ -32771,10 +34172,15 @@ export interface components {
          */
         TaskKindFilterQueryParameter: components["schemas"]["TaskKind"];
         /**
-         * @description Optional grouping key for the task list (`linkedItem` or `none`; `spec-tasks.md` section 8).
+         * @description Optional grouping key for the task list (`linkedItem`, `taskGroup`, or `none`; `spec-tasks.md` section 8, TR12).
          * @example linkedItem
          */
-        TaskGroupByQueryParameter: "linkedItem" | "none";
+        TaskGroupByQueryParameter: "linkedItem" | "taskGroup" | "none";
+        /**
+         * @description Filter tasks belonging to the specified task group ID (`spec-tasks.md` TR12).
+         * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a660
+         */
+        TaskGroupIdFilterQueryParameter: components["schemas"]["Id"];
         /**
          * @description Sort order for the task list (`dueDate`, `-dueDate`, `name`, `-name`, `assignee`, `-assignee`, `createdAt`, `-createdAt`; default `dueDate`, `spec-tasks.md` section 8).
          * @example dueDate
@@ -33907,6 +35313,308 @@ export interface operations {
                     "application/json": components["schemas"]["MyWorkspacesResponse"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    getMyUpNext: {
+        parameters: {
+            query: {
+                /**
+                 * @description Optional workspace ID in UUIDv7 format to restrict results to a single active workspace (`spec-app-shell.md` FR-10.9).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a100
+                 */
+                workspaceId?: components["parameters"]["UpNextWorkspaceIdQueryParameter"];
+                /**
+                 * @description Caller's IANA time zone used for today, this week, last start date, and Not today boundaries (`spec-app-shell.md` FR-10.2, FR-10.6). An unknown zone returns 422 `validation_error`.
+                 * @example Asia/Colombo
+                 */
+                timeZone: components["parameters"]["UpNextTimeZoneQueryParameter"];
+                /**
+                 * @description Maximum number of items to return in a page. Default is 20, maximum is 200 (`spec-app-shell.md` FR-10.9).
+                 * @example 20
+                 */
+                limit?: components["parameters"]["UpNextLimitQueryParameter"];
+                /**
+                 * @description Opaque; its content can change between versions. Pass back only the `nextCursor` from the same list with the same filters, sort, `groupBy` and `q`; a cursor from another query or an older version returns 400 `invalid_cursor`.
+                 * @example eyJvZmZzZXQiOjUwfQ
+                 */
+                cursor?: components["parameters"]["PageCursorQueryParameter"];
+            };
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of Up next items returned. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyUpNextResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listMyWaitingFor: {
+        parameters: {
+            query: {
+                /**
+                 * @description Optional workspace ID in UUIDv7 format to restrict results to a single active workspace (`spec-app-shell.md` FR-10.9).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a100
+                 */
+                workspaceId?: components["parameters"]["UpNextWorkspaceIdQueryParameter"];
+                /**
+                 * @description Caller's IANA time zone used for today, this week, last start date, and Not today boundaries (`spec-app-shell.md` FR-10.2, FR-10.6). An unknown zone returns 422 `validation_error`.
+                 * @example Asia/Colombo
+                 */
+                timeZone: components["parameters"]["UpNextTimeZoneQueryParameter"];
+                /**
+                 * @description Maximum number of items to return in a page. Default is 20, maximum is 200 (`spec-app-shell.md` FR-10.9).
+                 * @example 20
+                 */
+                limit?: components["parameters"]["UpNextLimitQueryParameter"];
+                /**
+                 * @description Opaque; its content can change between versions. Pass back only the `nextCursor` from the same list with the same filters, sort, `groupBy` and `q`; a cursor from another query or an older version returns 400 `invalid_cursor`.
+                 * @example eyJvZmZzZXQiOjUwfQ
+                 */
+                cursor?: components["parameters"]["PageCursorQueryParameter"];
+            };
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of Waiting for items returned. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWaitingForResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    setMyUpNextFirst: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+                /**
+                 * @description Optional client instance identifier in UUID format (one per web tab or app launch; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientId`. A malformed value returns 422 `validation_error` (field `X-Client-Id`).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a999
+                 */
+                "X-Client-Id"?: components["parameters"]["ClientIdHeader"];
+                /**
+                 * @description Optional per-client write sequence number (1 to 9007199254740991; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientSeq`. A malformed or out-of-range value returns 422 `validation_error` (field `X-Client-Seq`).
+                 * @example 42
+                 */
+                "X-Client-Seq"?: components["parameters"]["ClientSeqHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMyUpNextFirstRequest"];
+            };
+        };
+        responses: {
+            /** @description Put first list saved. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyUpNextFirstResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    hideFromUpNextToday: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+                /**
+                 * @description Optional client instance identifier in UUID format (one per web tab or app launch; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientId`. A malformed value returns 422 `validation_error` (field `X-Client-Id`).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a999
+                 */
+                "X-Client-Id"?: components["parameters"]["ClientIdHeader"];
+                /**
+                 * @description Optional per-client write sequence number (1 to 9007199254740991; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientSeq`. A malformed or out-of-range value returns 422 `validation_error` (field `X-Client-Seq`).
+                 * @example 42
+                 */
+                "X-Client-Seq"?: components["parameters"]["ClientSeqHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideFromUpNextTodayRequest"];
+            };
+        };
+        responses: {
+            /** @description Item hidden until the returned UTC moment. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HideFromUpNextTodayResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    showInUpNextAgain: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+                /**
+                 * @description Optional client instance identifier in UUID format (one per web tab or app launch; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientId`. A malformed value returns 422 `validation_error` (field `X-Client-Id`).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a999
+                 */
+                "X-Client-Id"?: components["parameters"]["ClientIdHeader"];
+                /**
+                 * @description Optional per-client write sequence number (1 to 9007199254740991; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientSeq`. A malformed or out-of-range value returns 422 `validation_error` (field `X-Client-Seq`).
+                 * @example 42
+                 */
+                "X-Client-Seq"?: components["parameters"]["ClientSeqHeader"];
+            };
+            path: {
+                /** @description Kind of Up next item. */
+                kind: components["schemas"]["UpNextItemKind"];
+                /**
+                 * @description Stable identifier of the item.
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a670
+                 */
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Item is no longer hidden for today (also returned when nothing was there). */
+            204: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    listMyHomeProjects: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Maximum number of items to return in a page. Default is 50, maximum is 200.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["PageLimitQueryParameter"];
+                /**
+                 * @description Opaque; its content can change between versions. Pass back only the `nextCursor` from the same list with the same filters, sort, `groupBy` and `q`; a cursor from another query or an older version returns 400 `invalid_cursor`.
+                 * @example eyJvZmZzZXQiOjUwfQ
+                 */
+                cursor?: components["parameters"]["PageCursorQueryParameter"];
+            };
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of Home projects returned. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyHomeProjectsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             426: components["responses"]["UpdateRequired"];
@@ -36126,6 +37834,7 @@ export interface operations {
                      *       "pinnedItemsLimit": 10,
                      *       "recentItemsLimit": 5,
                      *       "needsYouLimit": 20,
+                     *       "upNextLargeCards": 3,
                      *       "projectsGroupsClosedAbove": 20,
                      *       "liveUpdatePingSeconds": 70,
                      *       "aiEnabled": true,
@@ -46280,13 +47989,13 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Conflict — `status_move_not_allowed`, `reason_required`, `released_feature_locked`, `project_read_only`, `project_archived`, or `preview_stale`. */
+            /** @description Conflict — `status_move_not_allowed`, `reason_required`, `released_feature_locked`, `limit_reached`, `project_read_only`, `project_archived`, or `preview_stale`. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"] | components["schemas"]["PreviewStaleProblem"];
+                    "application/problem+json": components["schemas"]["Problem"] | components["responses"]["LimitReached"]["content"]["application/problem+json"]["schema"] | components["schemas"]["PreviewStaleProblem"];
                 };
             };
             422: components["responses"]["UnprocessableEntity"];
@@ -48373,6 +50082,11 @@ export interface operations {
                  */
                 linkedKind?: components["parameters"]["TaskLinkedKindFilterQueryParameter"];
                 /**
+                 * @description Filter tasks belonging to the specified task group ID (`spec-tasks.md` TR12).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a660
+                 */
+                groupId?: components["parameters"]["TaskGroupIdFilterQueryParameter"];
+                /**
                  * @description When set, filters tasks by whether they are open and past their due date in the project calendar (TR2).
                  * @example true
                  */
@@ -48393,7 +50107,7 @@ export interface operations {
                  */
                 q?: components["parameters"]["TableSearchQueryParameter"];
                 /**
-                 * @description Optional grouping key for the task list (`linkedItem` or `none`; `spec-tasks.md` section 8).
+                 * @description Optional grouping key for the task list (`linkedItem`, `taskGroup`, or `none`; `spec-tasks.md` section 8, TR12).
                  * @example linkedItem
                  */
                 groupBy?: components["parameters"]["TaskGroupByQueryParameter"];
@@ -48552,7 +50266,7 @@ export interface operations {
                  */
                 q?: components["parameters"]["SearchQueryParameter"];
                 /**
-                 * @description Optional grouping key for the task list (`linkedItem` or `none`; `spec-tasks.md` section 8).
+                 * @description Optional grouping key for the task list (`linkedItem`, `taskGroup`, or `none`; `spec-tasks.md` section 8, TR12).
                  * @example linkedItem
                  */
                 groupBy?: components["parameters"]["TaskGroupByQueryParameter"];
@@ -49177,7 +50891,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["ApplyChangeRequest"];
+                "application/json": components["schemas"]["DeleteProjectTaskRequest"];
             };
         };
         responses: {
@@ -49189,6 +50903,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeleteProjectTaskOrPreviewResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    createTaskGroup: {
+        parameters: {
+            query?: {
+                /**
+                 * @description When true, runs the change in a rolled-back transaction and returns a ChangePreview without saving (D35).
+                 * @example false
+                 */
+                dryRun?: components["parameters"]["DryRunQueryParameter"];
+            };
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+                /**
+                 * @description Optional client instance identifier in UUID format (one per web tab or app launch; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientId`. A malformed value returns 422 `validation_error` (field `X-Client-Id`).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a999
+                 */
+                "X-Client-Id"?: components["parameters"]["ClientIdHeader"];
+                /**
+                 * @description Optional per-client write sequence number (1 to 9007199254740991; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientSeq`. A malformed or out-of-range value returns 422 `validation_error` (field `X-Client-Seq`).
+                 * @example 42
+                 */
+                "X-Client-Seq"?: components["parameters"]["ClientSeqHeader"];
+            };
+            path: {
+                /** @description Workspace ID in UUIDv7 format. */
+                id: components["schemas"]["Id"];
+                /** @description Project ID in UUIDv7 format. */
+                projectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaskGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing task group returned on idempotent replay, or `ChangePreview` returned when `?dryRun=true`. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskGroupOrPreviewResponse"];
+                };
+            };
+            /** @description Task group and its tasks created. */
+            201: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskGroupResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    reorderTaskGroup: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+                /**
+                 * @description Optional client instance identifier in UUID format (one per web tab or app launch; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientId`. A malformed value returns 422 `validation_error` (field `X-Client-Id`).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a999
+                 */
+                "X-Client-Id"?: components["parameters"]["ClientIdHeader"];
+                /**
+                 * @description Optional per-client write sequence number (1 to 9007199254740991; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientSeq`. A malformed or out-of-range value returns 422 `validation_error` (field `X-Client-Seq`).
+                 * @example 42
+                 */
+                "X-Client-Seq"?: components["parameters"]["ClientSeqHeader"];
+            };
+            path: {
+                /** @description Workspace ID in UUIDv7 format. */
+                id: components["schemas"]["Id"];
+                /** @description Project ID in UUIDv7 format. */
+                projectId: components["schemas"]["Id"];
+                /** @description Task group ID in UUIDv7 format. */
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderTaskGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Task group order updated. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskGroupResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    useTaskGroupAgain: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+                /**
+                 * @description Optional client instance identifier in UUID format (one per web tab or app launch; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientId`. A malformed value returns 422 `validation_error` (field `X-Client-Id`).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a999
+                 */
+                "X-Client-Id"?: components["parameters"]["ClientIdHeader"];
+                /**
+                 * @description Optional per-client write sequence number (1 to 9007199254740991; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientSeq`. A malformed or out-of-range value returns 422 `validation_error` (field `X-Client-Seq`).
+                 * @example 42
+                 */
+                "X-Client-Seq"?: components["parameters"]["ClientSeqHeader"];
+            };
+            path: {
+                /** @description Workspace ID in UUIDv7 format. */
+                id: components["schemas"]["Id"];
+                /** @description Project ID in UUIDv7 format. */
+                projectId: components["schemas"]["Id"];
+                /** @description Source task group ID in UUIDv7 format. */
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseTaskGroupAgainRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing copy returned on idempotent replay. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskGroupResponse"];
+                };
+            };
+            /** @description Task group copy created. */
+            201: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskGroupResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["UnprocessableEntity"];
+            426: components["responses"]["UpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
+    tickTaskStep: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description Client platform and semantic version (`<platform> <version>`, where platform is `macos`, `web`, or `mcp`). Required on all app and MCP calls; missing or malformed values return 426 Update Required (AV1, AV8).
+                 * @example macos 1.4.2
+                 */
+                "X-Client": components["parameters"]["ClientHeader"];
+                /**
+                 * @description Optional client instance identifier in UUID format (one per web tab or app launch; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientId`. A malformed value returns 422 `validation_error` (field `X-Client-Id`).
+                 * @example 01923f6e-5c42-7a1a-96e5-4d2c8fb6a999
+                 */
+                "X-Client-Id"?: components["parameters"]["ClientIdHeader"];
+                /**
+                 * @description Optional per-client write sequence number (1 to 9007199254740991; architecture-backend 9.2 point 9). Stored on outbox rows and echoed in `LiveEvent.clientSeq`. A malformed or out-of-range value returns 422 `validation_error` (field `X-Client-Seq`).
+                 * @example 42
+                 */
+                "X-Client-Seq"?: components["parameters"]["ClientSeqHeader"];
+            };
+            path: {
+                /** @description Workspace ID in UUIDv7 format. */
+                id: components["schemas"]["Id"];
+                /** @description Project ID in UUIDv7 format. */
+                projectId: components["schemas"]["Id"];
+                /** @description Task ID in UUIDv7 format. */
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TickTaskStepRequest"];
+            };
+        };
+        responses: {
+            /** @description Step toggled and updated task returned. */
+            200: {
+                headers: {
+                    "X-Update-Recommended": components["headers"]["X-Update-Recommended"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskItem"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -58157,7 +60123,14 @@ export interface operations {
                      *                     "code": "MBA01",
                      *                     "name": "Mobile Banking App"
                      *                   },
-                     *                   "version": 1
+                     *                   "version": 1,
+                     *                   "needsAbout": null,
+                     *                   "group": null,
+                     *                   "groupPosition": null,
+                     *                   "taskGroup": null,
+                     *                   "steps": null,
+                     *                   "startsAfter": [],
+                     *                   "waitsFor": []
                      *                 },
                      *                 "redHealthReason": null,
                      *                 "codeSuggestion": null,
@@ -58324,7 +60297,14 @@ export interface operations {
                      *               "code": "MBA01",
                      *               "name": "Mobile Banking App"
                      *             },
-                     *             "version": 1
+                     *             "version": 1,
+                     *             "needsAbout": null,
+                     *             "group": null,
+                     *             "groupPosition": null,
+                     *             "taskGroup": null,
+                     *             "steps": null,
+                     *             "startsAfter": [],
+                     *             "waitsFor": []
                      *           },
                      *           "redHealthReason": null,
                      *           "codeSuggestion": null,
@@ -59690,7 +61670,8 @@ export interface operations {
                      *           "ask": true,
                      *           "viewsAndReports": true,
                      *           "insights": true,
-                     *           "codeMatch": true
+                     *           "codeMatch": true,
+                     *           "taskEstimate": true
                      *         },
                      *         "monthlyCapCredits": 500
                      *       },
@@ -59787,7 +61768,8 @@ export interface operations {
                      *           "ask": true,
                      *           "viewsAndReports": true,
                      *           "insights": true,
-                     *           "codeMatch": true
+                     *           "codeMatch": true,
+                     *           "taskEstimate": true
                      *         },
                      *         "monthlyCapCredits": 1000
                      *       },

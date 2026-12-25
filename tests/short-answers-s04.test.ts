@@ -283,7 +283,7 @@ describe('S04 one item, saves, previews, and errors', () => {
 
   it('MC_AC31_S04_annotations_preserved_on_everyday_tools', () => {
     const tools = buildEverydayTools(s04OperationsFixture.items);
-    expect(tools.find((t) => t.name === 'get_feature')?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, openWorldHint: false });
-    expect(tools.find((t) => t.name === 'set_feature_status')?.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: false });
+    expect(tools.find((t) => t.name === 'get_feature')?.annotations).toEqual({ readOnlyHint: true, openWorldHint: false });
+    expect(tools.find((t) => t.name === 'set_feature_status')?.annotations).toEqual({ destructiveHint: false, openWorldHint: false });
   });
 });

@@ -62,9 +62,7 @@ export const RUN_OPERATION_TOOL: Tool = {
   description: 'Run a Planmere operation by ID.',
   inputSchema: RUN_OPERATION_TOOL_SCHEMA,
   annotations: {
-    readOnlyHint: false,
     destructiveHint: true,
-    idempotentHint: false,
     openWorldHint: false
   }
 };

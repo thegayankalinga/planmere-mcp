@@ -4,7 +4,7 @@ import { SPEC_TOOL_SCHEMA_EXTRAS } from '../format/spec-short.js';
 import { getOperationPathMeta } from '../resolve/resolver.js';
 import { isPlainObject } from './call.js';
 
-export const DECISIONS_DESCRIPTION = 'Preview decisions.';
+export const DECISIONS_DESCRIPTION = 'Answers to a preview, see describe_operation.';
 export const BASED_ON_VERSION_DESCRIPTION = 'Preview version.';
 
 export const COMPACT_DETAIL_SCHEMA = {
@@ -142,6 +142,13 @@ export function compactSchemaNode(node: unknown, keyName?: string, isTop = true)
   if (Array.isArray(node)) {
     return node.map((item) => compactSchemaNode(item, undefined, false));
   }
+  if (keyName === 'decisions') {
+    return {
+      type: 'array',
+      items: { type: 'object' },
+      description: DECISIONS_DESCRIPTION
+    };
+  }
 
   const flat = flattenAllOf(node as Record<string, unknown>);
   const out: Record<string, unknown> = {};
@@ -185,9 +192,7 @@ export function compactSchemaNode(node: unknown, keyName?: string, isTop = true)
     delete out.type;
   }
 
-  if (keyName === 'decisions') {
-    out.description = DECISIONS_DESCRIPTION;
-  } else if (keyName === 'basedOnVersion') {
+  if (keyName === 'basedOnVersion') {
     out.description = BASED_ON_VERSION_DESCRIPTION;
   }
 

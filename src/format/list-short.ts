@@ -155,6 +155,28 @@ function firstNonEmpty(record: Record<string, unknown>, paths: readonly string[]
   return '';
 }
 
+function formatTaskExtras(record: Record<string, unknown>): string[] {
+  const extras: string[] = [];
+  const steps = getOwn(record, 'steps');
+  if (isPlainRecord(steps)) {
+    const done = getOwn(steps, 'done');
+    const total = getOwn(steps, 'total');
+    if (typeof done === 'number' && typeof total === 'number' && total > 0) {
+      extras.push(`${done} of ${total}`);
+    }
+  }
+  const groupCode = asCell(getPathValue(record, 'group.code'));
+  if (groupCode) extras.push(groupCode);
+  const waitsFor = getOwn(record, 'waitsFor');
+  if (Array.isArray(waitsFor) && waitsFor.length > 0) {
+    const codes = waitsFor
+      .map((entry) => (isPlainRecord(entry) ? asCell(getOwn(entry, 'code')) : ''))
+      .filter((code) => code.length > 0);
+    if (codes.length > 0) extras.push(`waits for ${codes.join(', ')}`);
+  }
+  return extras;
+}
+
 function formatTableRow(record: Record<string, unknown>, kind: ShortFormKind): string {
   const fields = (paths: readonly string[]) => paths.map((p) => asCell(getPathValue(record, p)));
   switch (kind) {
@@ -164,7 +186,9 @@ function formatTableRow(record: Record<string, unknown>, kind: ShortFormKind): s
     }
     case 'task': {
       const isPrivate = getPathValue(record, SHORT_FORM_TABLE.task[6]) === true ? 'private' : '';
-      return joinParts([...fields(SHORT_FORM_TABLE.task.slice(0, 6)), isPrivate]);
+      const base = joinParts([...fields(SHORT_FORM_TABLE.task.slice(0, 6)), isPrivate]);
+      const extras = formatTaskExtras(record);
+      return extras.length > 0 ? `${base} | ${extras.join(' | ')}` : base;
     }
     case 'release':
     case 'milestone':

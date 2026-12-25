@@ -42,8 +42,6 @@ export const FIND_OPERATIONS_TOOL: Tool = {
   inputSchema: FIND_OPERATIONS_TOOL_SCHEMA,
   annotations: {
     readOnlyHint: true,
-    destructiveHint: false,
-    idempotentHint: true,
     openWorldHint: false
   }
 };

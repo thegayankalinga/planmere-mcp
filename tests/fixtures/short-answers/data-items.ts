@@ -294,7 +294,14 @@ export const tasksFixture: TaskListResponse = {
     createdOn: '2026-01-15',
     updatedOn: '2026-02-10',
     allowedActions: standardAllowedActions(['edit', 'complete', 'delete']),
-    version: 2
+    version: 2,
+    needsAbout: null,
+    group: null,
+    groupPosition: null,
+    taskGroup: null,
+    steps: null,
+    startsAfter: [],
+    waitsFor: []
   })),
   nextCursor: null,
   groupCounts: [

@@ -35,7 +35,7 @@ export const FINISH_TOOL: Tool = {
     },
     required: ['project', 'item']
   },
-  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  annotations: { destructiveHint: false, openWorldHint: false }
 };
 
 interface ParsedFinishArgs {

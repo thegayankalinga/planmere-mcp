@@ -87,24 +87,19 @@ describe('tool mapping, annotations, validation, and call path', () => {
       buildOperationAnnotations({ access: 'read', destructive: false, method: 'GET' })
     ).toEqual({
       readOnlyHint: true,
-      destructiveHint: false,
-      idempotentHint: true,
       openWorldHint: false
     });
 
     expect(
       buildOperationAnnotations({ access: 'write', destructive: true, method: 'DELETE' })
     ).toEqual({
-      readOnlyHint: false,
       destructiveHint: true,
-      idempotentHint: false,
       openWorldHint: false
     });
 
     expect(
       buildOperationAnnotations({ access: 'write', destructive: false, method: 'PUT' })
     ).toEqual({
-      readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false
@@ -113,9 +108,7 @@ describe('tool mapping, annotations, validation, and call path', () => {
     expect(
       buildOperationAnnotations({ access: 'write', destructive: false, method: 'POST' })
     ).toEqual({
-      readOnlyHint: false,
       destructiveHint: false,
-      idempotentHint: false,
       openWorldHint: false
     });
   });

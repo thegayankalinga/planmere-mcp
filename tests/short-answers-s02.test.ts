@@ -278,11 +278,11 @@ describe('S02 one text answer, detail, and short-form table', () => {
 
     const delTool = tools.find((t) => t.name === 'delete_workspace_grant');
     expect(delTool?.annotations?.destructiveHint).toBe(true);
-    expect(delTool?.annotations?.readOnlyHint).toBe(false);
+    expect(delTool?.annotations?.readOnlyHint).toBeUndefined();
 
     const getTool = tools.find((t) => t.name === 'get_me');
     expect(getTool?.annotations?.readOnlyHint).toBe(true);
-    expect(getTool?.annotations?.destructiveHint).toBe(false);
+    expect(getTool?.annotations?.destructiveHint).toBeUndefined();
 
     const runProps = RUN_OPERATION_TOOL.inputSchema.properties as Record<string, unknown>;
     expect(runProps.detail).toEqual(expectedDetail);

@@ -34,10 +34,15 @@ export interface EverydayToolDeps {
 export function buildOperationAnnotations(
   operation: Pick<McpOperationSummary, 'access' | 'destructive' | 'method'>
 ): ToolAnnotations {
+  if (operation.access === 'read') {
+    return {
+      readOnlyHint: true,
+      openWorldHint: false
+    };
+  }
   return {
-    readOnlyHint: operation.access === 'read',
     destructiveHint: operation.destructive,
-    idempotentHint: operation.method === 'GET' || operation.method === 'PUT',
+    ...(operation.method === 'PUT' ? { idempotentHint: true } : {}),
     openWorldHint: false
   };
 }

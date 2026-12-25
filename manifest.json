@@ -107,7 +107,7 @@
     },
     {
       "name": "set_feature_status",
-      "description": "Change feature status by hand (pins status)"
+      "description": "Change feature status by hand (pins status except when moving to backlog)"
     },
     {
       "name": "list_tasks",

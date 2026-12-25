@@ -146,10 +146,8 @@ describe('S09 finish and what_changed tools (MC-AC30, FR-10.9, FR-10.10)', () =>
     const rwTools = buildEverydayTools(buildAllS09Ops(false));
     const finishTool = rwTools.find((t) => t.name === 'finish');
     const changedTool = rwTools.find((t) => t.name === 'what_changed');
-    expect(finishTool?.annotations?.readOnlyHint).toBe(false);
-    expect(finishTool?.annotations?.destructiveHint).toBe(false);
-    expect(changedTool?.annotations?.readOnlyHint).toBe(true);
-    expect(changedTool?.annotations?.destructiveHint).toBe(false);
+    expect(finishTool?.annotations).toEqual({ destructiveHint: false, openWorldHint: false });
+    expect(changedTool?.annotations).toEqual({ readOnlyHint: true, openWorldHint: false });
 
     const roTools = buildEverydayTools(buildAllS09Ops(true));
     expect(roTools.find((t) => t.name === 'finish')).toBeUndefined();

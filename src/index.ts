@@ -32,6 +32,7 @@ import {
 import { FIND_OPERATIONS_TOOL, handleFindOperations } from './tools/find.js';
 import { handleFinish } from './tools/finish.js';
 import { RUN_OPERATION_TOOL, handleRunOperation } from './tools/run.js';
+import { handleTickStep } from './tools/tick-step.js';
 import { handleWhatChanged } from './tools/what-changed.js';
 import { handleWhatIsNext } from './tools/what-is-next.js';
 
@@ -107,6 +108,8 @@ function registerToolHandlers(ctx: ServerHandlerContext): void {
         return handleWhatChanged(deps, args);
       case 'what_is_next':
         return handleWhatIsNext(deps, args);
+      case 'tick_step':
+        return handleTickStep(deps, args);
       default:
         return handleEverydayTool(deps, name, args);
     }

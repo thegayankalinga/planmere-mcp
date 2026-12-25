@@ -19,6 +19,7 @@ import { cleanDescription, compactEverydayInputSchema } from './compact-schema.j
 import { fetchOperationDetail } from './describe.js';
 import { FINISH_TOOL } from './finish.js';
 import { handleFindInSpec } from './spec-find.js';
+import { TICK_STEP_TOOL } from './tick-step.js';
 import { WHAT_CHANGED_TOOL } from './what-changed.js';
 import { WHAT_IS_NEXT_TOOL } from './what-is-next.js';
 
@@ -82,6 +83,9 @@ export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[
   }
   if (items.some((item) => item.operationId === 'getMyUpNext')) {
     tools.push(WHAT_IS_NEXT_TOOL);
+  }
+  if (items.some((item) => item.operationId === 'tickTaskStep')) {
+    tools.push(TICK_STEP_TOOL);
   }
   return tools;
 }

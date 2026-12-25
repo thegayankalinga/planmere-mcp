@@ -222,7 +222,8 @@ describe('S01 short-answers fixtures, budgets, and baseline sizes', () => {
     expect(SIZE_BUDGETS).toEqual({
       backlogIdeas18: 2_000,
       finish: 300,
-      everydayTools: 20_000
+      everydayTools: 20_000,
+      upNext10: 1_200
     });
 
     const cases: readonly { label: string; payload: unknown }[] = [

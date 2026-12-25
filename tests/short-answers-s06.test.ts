@@ -22,8 +22,10 @@ import { loadContractEverydayOps, loadContractOp } from './helpers/contract-tool
 
 function loadAllContractToolsOps() {
   const base = loadContractEverydayOps();
-  const activity = loadContractOp('listProjectActivity');
-  return [...base, ...(activity ? [activity] : [])];
+  const extras = ['listProjectActivity', 'getMyUpNext', 'tickTaskStep', 'createTaskGroup']
+    .map((id) => loadContractOp(id))
+    .filter((op): op is NonNullable<typeof op> => op !== undefined);
+  return [...base, ...extras];
 }
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');

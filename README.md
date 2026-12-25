@@ -88,6 +88,9 @@ The server resolves and caches IDs per MCP key while it runs. If a project code 
 - `change_spec_part`: replaces exact `old` text with `new` text in one spec part (`goal`, `criteria`, `requirements`). Nothing is saved unless `old` appears exactly once.
 - `finish`: marks a feature (with its tracks) or a task done in one call. For a task group with open child tasks, Planmere tells you how many are open and asks you to call `finish` again with `group: true`.
 - `what_changed`: lists recent project changes using `since` (date or number of days), newest first, up to 50 entries per page with cursor continuation. Lines are grouped under UTC day headings (`YYYY-MM-DD (UTC)` on the first line, `HH:MM` per row), the actor or MCP key is named once on top when shared (or only where it changes), and same-minute changes to the same item by the same actor are merged onto one line.
+- `what_is_next`: returns your next things to do in server order (up to 10 items per call, with cursor continuation when more exist), optionally filtered to one `project`. When nothing is ready now, it reports how many items are waiting.
+- `tick_step`: ticks or unticks a `- [ ]` checklist step in a task's notes by 1-based step number or case-insensitive unique text match, returning the updated step count and next open step.
+- `create_task_group`: creates a task group and its child tasks in one call, with optional `in_order: true` and `- [ ]` steps in each task's `notes`. Planmere generates all IDs and reuses them on identical retries within 10 minutes after an unclear server or network error.
 
 ### Writing a guide
 

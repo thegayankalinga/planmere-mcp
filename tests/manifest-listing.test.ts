@@ -7,11 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { getMcpConfigForManifest, type McpbManifestAny } from '@anthropic-ai/mcpb';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CHANGE_SPEC_PART_TOOL } from '../src/tools/change-spec-part.js';
+import { CREATE_TASK_GROUP_TOOL } from '../src/tools/create-task-group.js';
 import { DESCRIBE_OPERATION_TOOL } from '../src/tools/describe.js';
 import { FIND_OPERATIONS_TOOL } from '../src/tools/find.js';
 import { FINISH_TOOL } from '../src/tools/finish.js';
 import { RUN_OPERATION_TOOL } from '../src/tools/run.js';
+import { TICK_STEP_TOOL } from '../src/tools/tick-step.js';
 import { WHAT_CHANGED_TOOL } from '../src/tools/what-changed.js';
+import { WHAT_IS_NEXT_TOOL } from '../src/tools/what-is-next.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const buildManifestScript = join(repoRoot, 'scripts', 'build-manifest.mjs');
@@ -173,6 +176,9 @@ describe('M2.1 manifest listing and dev variant', () => {
       { name: CHANGE_SPEC_PART_TOOL.name, description: CHANGE_SPEC_PART_TOOL.description },
       { name: FINISH_TOOL.name, description: FINISH_TOOL.description },
       { name: WHAT_CHANGED_TOOL.name, description: WHAT_CHANGED_TOOL.description },
+      { name: WHAT_IS_NEXT_TOOL.name, description: WHAT_IS_NEXT_TOOL.description },
+      { name: TICK_STEP_TOOL.name, description: TICK_STEP_TOOL.description },
+      { name: CREATE_TASK_GROUP_TOOL.name, description: CREATE_TASK_GROUP_TOOL.description },
       { name: FIND_OPERATIONS_TOOL.name, description: FIND_OPERATIONS_TOOL.description },
       { name: DESCRIBE_OPERATION_TOOL.name, description: DESCRIBE_OPERATION_TOOL.description },
       { name: RUN_OPERATION_TOOL.name, description: RUN_OPERATION_TOOL.description }

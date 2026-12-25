@@ -70,15 +70,25 @@ function readContractTools(contractPath, cleanDescription) {
 }
 
 async function readExtraTools(distDir) {
-  const [changeSpecMod, finishMod, whatChangedMod] = await Promise.all([
-    import(pathToFileURL(join(distDir, 'tools', 'change-spec-part.js')).href),
-    import(pathToFileURL(join(distDir, 'tools', 'finish.js')).href),
-    import(pathToFileURL(join(distDir, 'tools', 'what-changed.js')).href)
-  ]);
+  const [changeSpecMod, finishMod, whatChangedMod, whatIsNextMod, tickStepMod, createTaskGroupMod] =
+    await Promise.all([
+      import(pathToFileURL(join(distDir, 'tools', 'change-spec-part.js')).href),
+      import(pathToFileURL(join(distDir, 'tools', 'finish.js')).href),
+      import(pathToFileURL(join(distDir, 'tools', 'what-changed.js')).href),
+      import(pathToFileURL(join(distDir, 'tools', 'what-is-next.js')).href),
+      import(pathToFileURL(join(distDir, 'tools', 'tick-step.js')).href),
+      import(pathToFileURL(join(distDir, 'tools', 'create-task-group.js')).href)
+    ]);
   return [
     { name: changeSpecMod.CHANGE_SPEC_PART_TOOL.name, description: changeSpecMod.CHANGE_SPEC_PART_TOOL.description },
     { name: finishMod.FINISH_TOOL.name, description: finishMod.FINISH_TOOL.description },
-    { name: whatChangedMod.WHAT_CHANGED_TOOL.name, description: whatChangedMod.WHAT_CHANGED_TOOL.description }
+    { name: whatChangedMod.WHAT_CHANGED_TOOL.name, description: whatChangedMod.WHAT_CHANGED_TOOL.description },
+    { name: whatIsNextMod.WHAT_IS_NEXT_TOOL.name, description: whatIsNextMod.WHAT_IS_NEXT_TOOL.description },
+    { name: tickStepMod.TICK_STEP_TOOL.name, description: tickStepMod.TICK_STEP_TOOL.description },
+    {
+      name: createTaskGroupMod.CREATE_TASK_GROUP_TOOL.name,
+      description: createTaskGroupMod.CREATE_TASK_GROUP_TOOL.description
+    }
   ];
 }
 

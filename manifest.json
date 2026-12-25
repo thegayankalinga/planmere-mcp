@@ -166,6 +166,18 @@
       "description": "List recent changes in a project."
     },
     {
+      "name": "what_is_next",
+      "description": "Your next things to do, in order."
+    },
+    {
+      "name": "tick_step",
+      "description": "Tick or untick a step of a task."
+    },
+    {
+      "name": "create_task_group",
+      "description": "Create a task group with its tasks."
+    },
+    {
       "name": "find_operations",
       "description": "Search Planmere operations by words."
     },

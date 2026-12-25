@@ -20,6 +20,7 @@ import { fetchOperationDetail } from './describe.js';
 import { FINISH_TOOL } from './finish.js';
 import { handleFindInSpec } from './spec-find.js';
 import { WHAT_CHANGED_TOOL } from './what-changed.js';
+import { WHAT_IS_NEXT_TOOL } from './what-is-next.js';
 
 const RESERVED_GENERIC_TOOLS = new Set(['find_operations', 'describe_operation', 'run_operation']);
 
@@ -78,6 +79,9 @@ export function buildEverydayTools(items: readonly McpOperationSummary[]): Tool[
   }
   if (items.some((item) => item.operationId === 'listProjectActivity')) {
     tools.push(WHAT_CHANGED_TOOL);
+  }
+  if (items.some((item) => item.operationId === 'getMyUpNext')) {
+    tools.push(WHAT_IS_NEXT_TOOL);
   }
   return tools;
 }

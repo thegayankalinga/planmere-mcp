@@ -2,7 +2,8 @@
 export const SIZE_BUDGETS = {
   backlogIdeas18: 2_000,
   finish: 300,
-  everydayTools: 20_000
+  everydayTools: 20_000,
+  upNext10: 1_200
 } as const;
 
 export const JOB_BUDGETS = {

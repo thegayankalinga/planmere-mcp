@@ -33,6 +33,7 @@ import { FIND_OPERATIONS_TOOL, handleFindOperations } from './tools/find.js';
 import { handleFinish } from './tools/finish.js';
 import { RUN_OPERATION_TOOL, handleRunOperation } from './tools/run.js';
 import { handleWhatChanged } from './tools/what-changed.js';
+import { handleWhatIsNext } from './tools/what-is-next.js';
 
 export interface PlanmereServerOptions {
   readonly settings: Settings;
@@ -104,6 +105,8 @@ function registerToolHandlers(ctx: ServerHandlerContext): void {
         return handleFinish(deps, args);
       case 'what_changed':
         return handleWhatChanged(deps, args);
+      case 'what_is_next':
+        return handleWhatIsNext(deps, args);
       default:
         return handleEverydayTool(deps, name, args);
     }

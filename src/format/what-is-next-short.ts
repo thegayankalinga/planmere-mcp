@@ -60,7 +60,23 @@ function formatNothingToDo(waitingCount: number): string {
   return 'Nothing to do now.';
 }
 
-export function formatUpNextShort(data: unknown): string {
+export interface UpNextFormatOptions {
+  readonly hasCursor?: boolean;
+}
+
+function getExtraItemLabel(item: Record<string, unknown>): string {
+  const code = sanitizeLine(getOwn(item, 'code'));
+  if (code.length > 0) return code;
+  return sanitizeLine(getOwn(item, 'title'));
+}
+
+function formatMoreHere(extra: readonly Record<string, unknown>[]): string {
+  const labels = extra.map(getExtraItemLabel).filter((label) => label.length > 0);
+  if (labels.length === 0) return `${extra.length} more here.`;
+  return `${extra.length} more here: ${labels.join(', ')}.`;
+}
+
+export function formatUpNextShort(data: unknown, options: UpNextFormatOptions = {}): string {
   if (!isPlainObject(data) || !Array.isArray(getOwn(data, 'items'))) {
     return JSON.stringify(data);
   }
@@ -71,6 +87,7 @@ export function formatUpNextShort(data: unknown): string {
   const rawWaiting = getOwn(data, 'waitingCount');
   const waitingCount = typeof rawWaiting === 'number' && Number.isFinite(rawWaiting) ? rawWaiting : 0;
   const nextCursor = asNonEmpty(getOwn(data, 'nextCursor'));
+  const hasCursor = options.hasCursor === true;
 
   if (shown.length === 0) {
     return formatNothingToDo(waitingCount);
@@ -80,13 +97,19 @@ export function formatUpNextShort(data: unknown): string {
   const header = `${totalCount} ${totalCount === 1 ? 'item' : 'items'}`;
   const lines: string[] = [header, ...shown.map((item) => formatUpNextRow(item, multiWorkspace))];
 
-  const remaining = Math.max(0, totalCount - shown.length);
-  if (remaining > 0 && nextCursor) {
-    lines.push(`${remaining} more. Next page: run_operation getMyUpNext (cursor: "${nextCursor}")`);
-  } else if (nextCursor) {
-    lines.push(`More available. Next page: run_operation getMyUpNext (cursor: "${nextCursor}")`);
-  } else if (remaining > 0) {
-    lines.push(`${remaining} more.`);
+  if (hasCursor) {
+    if (nextCursor) {
+      lines.push(`More to come. Next page: what_is_next with cursor "${nextCursor}"`);
+    }
+  } else {
+    const remaining = Math.max(0, totalCount - shown.length);
+    if (remaining > 0 && nextCursor) {
+      lines.push(`${remaining} more. Next page: what_is_next with cursor "${nextCursor}"`);
+    } else if (nextCursor) {
+      lines.push(`More to come. Next page: what_is_next with cursor "${nextCursor}"`);
+    } else if (remaining > 0) {
+      lines.push(`${remaining} more.`);
+    }
   }
   return lines.join('\n');
 }
@@ -96,37 +119,38 @@ export interface FilteredUpNextFormatInput {
   readonly projectLabel: string;
   readonly pagesRead: number;
   readonly nextCursor: string | undefined;
+  readonly hasCursor?: boolean;
 }
 
 export function formatFilteredUpNextShort(input: FilteredUpNextFormatInput): string {
   const shown = input.items.slice(0, UP_NEXT_PAGE_LIMIT);
-  const extraInReadPages = Math.max(0, input.items.length - shown.length);
+  const extra = input.items.slice(UP_NEXT_PAGE_LIMIT);
   const unreadPages = input.nextCursor !== undefined;
+  const pagesWord = input.pagesRead === 1 ? 'page' : 'pages';
+  const nextHint = input.nextCursor
+    ? `Next page: what_is_next with cursor "${input.nextCursor}" and project "${input.projectLabel}"`
+    : undefined;
 
   if (shown.length === 0) {
-    if (unreadPages) {
-      return `Nothing found in ${input.projectLabel} across the first ${input.pagesRead} pages. Not all pages were read. Next page: run_operation getMyUpNext (cursor: "${input.nextCursor}")`;
+    if (unreadPages && nextHint) {
+      const scope = input.hasCursor ? 'next' : 'first';
+      return `Nothing found in ${input.projectLabel} across the ${scope} ${input.pagesRead} ${pagesWord}. Not all pages were read. ${nextHint}`;
     }
     return `Nothing to do now in ${input.projectLabel}.`;
   }
 
   const multiWorkspace = hasMultipleWorkspaces(shown);
   const header =
-    !unreadPages && extraInReadPages === 0
+    !unreadPages && extra.length === 0
       ? `${shown.length} ${shown.length === 1 ? 'item' : 'items'} in ${input.projectLabel}`
       : `${shown.length}+ items in ${input.projectLabel}`;
   const lines: string[] = [header, ...shown.map((item) => formatUpNextRow(item, multiWorkspace))];
 
-  if (unreadPages && extraInReadPages > 0) {
-    lines.push(
-      `${extraInReadPages} more in read pages. Not all pages were read (checked ${input.pagesRead} pages). Next page: run_operation getMyUpNext (cursor: "${input.nextCursor}")`
-    );
-  } else if (unreadPages) {
-    lines.push(
-      `Not all pages were read (checked ${input.pagesRead} pages). Next page: run_operation getMyUpNext (cursor: "${input.nextCursor}")`
-    );
-  } else if (extraInReadPages > 0) {
-    lines.push(`${extraInReadPages} more in ${input.projectLabel}.`);
+  if (extra.length > 0) {
+    lines.push(formatMoreHere(extra));
+  }
+  if (unreadPages && nextHint) {
+    lines.push(`Not all pages were read (checked ${input.pagesRead} ${pagesWord}). ${nextHint}`);
   }
   return lines.join('\n');
 }

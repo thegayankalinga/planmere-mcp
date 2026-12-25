@@ -195,7 +195,7 @@ describe('N04 create_task_group and finish group (FR-10.9, FR-10.11, FR-10.13, M
     expect(getText(third).toLowerCase()).not.toContain('sent again');
   });
 
-  it('FR_10_13_N04_retry_expires_after_10min_isolates_per_key_and_clears_on_4xx_or_changed_content', async () => {
+  it('FR_10_13_N04_retry_expires_after_10min_isolates_per_key_and_clears_on_id_taken_or_changed_content', async () => {
     let nowMs = 1_700_000_000_000;
     const store = new PendingTaskGroupStore(() => nowMs);
     let mode: 'destroy' | '409' | 'ok' = 'destroy';
@@ -206,7 +206,7 @@ describe('N04 create_task_group and finish group (FR-10.9, FR-10.11, FR-10.13, M
       onCreateTaskGroup: (body) => {
         if (mode === 'destroy') return 'destroy';
         if (mode === '409') {
-          return { status: 409, body: { code: 'limit_reached', title: 'Limit reached', status: 409 } };
+          return { status: 409, body: { code: 'id_taken', title: 'Conflict', status: 409 } };
         }
         return {
           status: 201,

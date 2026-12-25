@@ -100,8 +100,8 @@ describe('N02 what_is_next tool (FR-10.11, FR-10.13, MC-AC32)', () => {
     expect(lines[1]).toBe('T-99 | Zebra first item in server order | Put first by you. | MBA01');
     expect(lines[2]).toBe('PR #42 merged for auth flow | Waiting for your answer on a linked pull request. | PAY02');
     expect(lines[3]).toBe('T-02 | Alpha third item in server order | Last day to start is today. | MBA01');
-    expect(lines[4]).toContain('24 more. Next page: run_operation getMyUpNext');
-    expect(lines[4]).toContain('cur-page-2');
+    expect(lines[4]).toBe('24 more. Next page: what_is_next with cursor "cur-page-2"');
+    expect(getText(res)).not.toContain('run_operation');
     expect(getText(res)).not.toContain(WS_A.name);
   });
 
@@ -211,7 +211,8 @@ describe('N02 what_is_next tool (FR-10.11, FR-10.13, MC-AC32)', () => {
     const capText = getText(capRes);
     expect(capText).toContain('T-11 | Page 1 item | Due this week. | MBA01');
     expect(capText).toContain('Not all pages were read');
-    expect(capText).toContain('cur-6');
+    expect(capText).toContain('Next page: what_is_next with cursor "cur-6"');
+    expect(capText).not.toContain('run_operation');
 
     const { deps: depsAmb, requests: ambReqs } = await startFakeN02Api(servers, { duplicateProject: true });
     const ambRes = await handleWhatIsNext(depsAmb, { project: 'MBA01' });

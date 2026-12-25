@@ -19,7 +19,7 @@ import {
 } from './call.js';
 import { resolveToolInputSchema, type EverydayToolDeps } from './everyday.js';
 
-const ALLOWED_ARGS = new Set(['project', 'detail']);
+const ALLOWED_ARGS = new Set(['project', 'cursor', 'detail']);
 const MAX_PROJECT_FILTER_PAGES = 5;
 
 export const WHAT_IS_NEXT_TOOL: Tool = {
@@ -29,6 +29,7 @@ export const WHAT_IS_NEXT_TOOL: Tool = {
     type: 'object',
     properties: {
       project: { type: 'string' },
+      cursor: { type: 'string' },
       detail: { type: 'string', enum: ['short', 'full'] }
     }
   },
@@ -37,6 +38,7 @@ export const WHAT_IS_NEXT_TOOL: Tool = {
 
 interface ParsedWhatIsNextArgs {
   readonly project: string | undefined;
+  readonly cursor: string | undefined;
   readonly detail: DetailLevel;
 }
 
@@ -72,7 +74,13 @@ function parseArgs(rawArgs: unknown): { ok: true; value: ParsedWhatIsNextArgs } 
     project = asNonEmpty(rawProject);
     if (!project) return { ok: false, error: 'Invalid input: project: must be a non-empty string' };
   }
-  return { ok: true, value: { project, detail: detailRes.detail } };
+  const rawCursor = getOwn(input, 'cursor');
+  let cursor: string | undefined;
+  if (rawCursor !== undefined) {
+    cursor = asNonEmpty(rawCursor);
+    if (!cursor) return { ok: false, error: 'Invalid input: cursor: must be a non-empty string' };
+  }
+  return { ok: true, value: { project, cursor, detail: detailRes.detail } };
 }
 
 function matchesProject(item: Record<string, unknown>, projectId: string): boolean {
@@ -110,14 +118,20 @@ export async function handleWhatIsNext(deps: EverydayToolDeps, args: unknown): P
   const timeZone = getLocalTimeZone();
 
   if (parsed.project === undefined) {
-    const query: Record<string, unknown> = { timeZone, limit: UP_NEXT_PAGE_LIMIT };
+    const query: Record<string, unknown> = {
+      timeZone,
+      limit: UP_NEXT_PAGE_LIMIT,
+      ...(parsed.cursor ? { cursor: parsed.cursor } : {})
+    };
     const valError = validateSchema(schemaRes.schema, { query });
     if (valError !== undefined) return createToolError(valError, deps.secrets);
 
     try {
       const response = await deps.client.request<unknown>({ method: op.method, path: op.path, query });
       const text =
-        parsed.detail === 'full' ? JSON.stringify(response.data) : formatUpNextShort(response.data);
+        parsed.detail === 'full'
+          ? JSON.stringify(response.data)
+          : formatUpNextShort(response.data, { hasCursor: parsed.cursor !== undefined });
       return { content: [{ type: 'text', text: redact(text, deps.secrets) }] };
     } catch (err) {
       return createToolError(errMsg(err), deps.secrets);
@@ -153,7 +167,7 @@ export async function handleWhatIsNext(deps: EverydayToolDeps, args: unknown): P
     }
 
     const matched: Record<string, unknown>[] = [];
-    let cursor: string | undefined;
+    let cursor: string | undefined = parsed.cursor;
     let pagesRead = 0;
     let firstPayload: Record<string, unknown> | undefined;
 
@@ -207,7 +221,8 @@ export async function handleWhatIsNext(deps: EverydayToolDeps, args: unknown): P
               items: matched,
               projectLabel,
               pagesRead,
-              nextCursor: cursor
+              nextCursor: cursor,
+              hasCursor: parsed.cursor !== undefined
             }),
             skippedWorkspaces
           );

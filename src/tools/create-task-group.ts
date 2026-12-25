@@ -319,7 +319,9 @@ export async function handleCreateTaskGroup(
         deps.secrets
       );
     }
-    store.clear(deps.client.cacheScope, fingerprint);
+    if (err instanceof McpHttpError && err.status === 409 && err.code === 'id_taken') {
+      store.clear(deps.client.cacheScope, fingerprint);
+    }
     return createToolError(errMsg(err), deps.secrets);
   }
 }

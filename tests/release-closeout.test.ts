@@ -53,15 +53,15 @@ describe('M2.3 release close-out', () => {
     expect('screenshots' in devManifest).toBe(false);
   });
 
-  it('MC_AC25_package_and_manifest_version_are_0_2_0', () => {
+  it('MC_AC25_package_and_manifest_version_are_0_3_0', () => {
     const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as {
       version: string;
     };
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'manifest.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('0.2.0');
-    expect(manifest.version).toBe('0.2.0');
+    expect(pkg.version).toBe('0.3.0');
+    expect(manifest.version).toBe('0.3.0');
   });
 
   it('FR_3_1_npm_publish_dry_run_lists_only_allowed_files', () => {

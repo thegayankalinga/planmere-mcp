@@ -51,7 +51,7 @@ const RUN_OPERATION_TOOL_SCHEMA: Tool['inputSchema'] = {
     operationId: { type: 'string' },
     path: { type: 'object' },
     query: { type: 'object' },
-    body: {},
+    body: { type: 'object' },
     workspace: { type: 'string' },
     detail: { type: 'string', enum: ['short', 'full'] }
   }

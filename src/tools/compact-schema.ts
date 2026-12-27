@@ -251,6 +251,13 @@ export function compactEverydayInputSchema(
     }
   }
 
+  // Without its type, an AI app sends an argument as text and validation refuses it. Deeper levels may omit it.
+  for (const [name, value] of Object.entries(existingProps)) {
+    if (isPlainObject(value) && value.type === undefined && isPlainObject(value.properties)) {
+      existingProps[name] = { type: 'object', ...value };
+    }
+  }
+
   if (toolName === 'get_feature_spec') {
     Object.assign(existingProps, SPEC_TOOL_SCHEMA_EXTRAS);
   }

@@ -5,6 +5,7 @@ import { formatGeneralShort } from '../format/general-short.js';
 import { formatItemShort } from '../format/item-short.js';
 import { formatListShort } from '../format/list-short.js';
 import { formatPreviewShort } from '../format/preview-short.js';
+import { formatSearchShort } from '../format/search-short.js';
 import { formatSpecShort, type SpecQuery } from '../format/spec-short.js';
 import type { HttpMethod, HttpRequestOptions, McpHttpClient } from '../http/client.js';
 import { McpHttpError } from '../http/errors.js';
@@ -207,6 +208,7 @@ export function createToolSuccess(
     detail === 'full'
       ? JSON.stringify(payload)
       : (formatPreviewShort(payload) ??
+        formatSearchShort(payload, operationId) ??
         formatListShort(payload, operationId) ??
         formatItemShort(payload, {
           method: context?.method,

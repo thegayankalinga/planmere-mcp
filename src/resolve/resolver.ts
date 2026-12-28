@@ -10,6 +10,7 @@ import {
   resolveProjectCode,
   resolveWorkspaceOnly
 } from './lookup.js';
+import { liftTopLevelPathArgs } from './path-args.js';
 
 export interface OperationPathMeta {
   readonly hasWorkspaceId: boolean;
@@ -153,6 +154,11 @@ export async function resolveOperationInput(options: ResolveCallOptions): Promis
 
   const existingPath = isPlainRecord(nextInput.path) ? { ...nextInput.path } : {};
   let pathChanged = false;
+  if (allowShortcuts) {
+    const lifted = liftTopLevelPathArgs(nextInput, existingPath, inputSchema);
+    if (!lifted.ok) return lifted;
+    if (lifted.changed) pathChanged = true;
+  }
   const workspaceHint = workspaceArg ?? asNonEmptyString(existingPath.id);
   const projectInput = projectArg ?? (meta.hasProjectId ? asNonEmptyString(existingPath.projectId) : undefined);
   const itemInput = itemArg ?? (meta.itemParam ? asNonEmptyString(existingPath[meta.itemParam]) : undefined);

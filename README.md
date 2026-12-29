@@ -51,11 +51,12 @@ claude mcp add planmere --env PLANMERE_MCP_KEY=pmk_your_key -- npx -y @planmere/
 
 ## Ready-made prompts
 
-Planmere includes three ready-made read-only prompts:
+Planmere includes four ready-made prompts:
 
 - **What's due this week**
 - **Weekly status for a project**
 - **What changed since yesterday**
+- **Set up Planmere Helper**
 
 ## Short answers, detail, and codes
 

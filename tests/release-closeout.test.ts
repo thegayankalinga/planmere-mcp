@@ -60,8 +60,8 @@ describe('M2.3 release close-out', () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'manifest.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('0.3.1');
-    expect(manifest.version).toBe('0.3.1');
+    expect(pkg.version).toBe('0.4.0');
+    expect(manifest.version).toBe('0.4.0');
   });
 
   it('FR_3_1_npm_publish_dry_run_lists_only_allowed_files', () => {

@@ -86,9 +86,19 @@ describe('M2.2 ready-made prompts', () => {
   }
 
   it('FR_3_7_10_catalog_texts_say_only_read_and_match_both_manifest_variants', () => {
-    expect(PROMPT_CATALOG).toHaveLength(3);
+    expect(PROMPT_CATALOG).toHaveLength(4);
+    const readOnlyPrompts = new Set([
+      'whats_due_this_week',
+      'weekly_status',
+      'what_changed_since_yesterday'
+    ]);
     for (const prompt of PROMPT_CATALOG) {
-      expect(prompt.text).toContain('Only read');
+      if (readOnlyPrompts.has(prompt.name)) {
+        expect(prompt.text).toContain('Only read');
+      } else {
+        expect(prompt.text).toContain('planmere connect');
+        expect(prompt.text).toContain('planmere allow');
+      }
       expect(prompt.description).toBe(prompt.title);
     }
 
@@ -155,6 +165,11 @@ describe('M2.2 ready-made prompts', () => {
         name: 'what_changed_since_yesterday',
         title: 'What changed since yesterday',
         description: 'What changed since yesterday'
+      },
+      {
+        name: 'set_up_planmere_helper',
+        title: 'Set up Planmere Helper',
+        description: 'Set up Planmere Helper'
       }
     ]);
 

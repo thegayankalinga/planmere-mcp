@@ -11,6 +11,7 @@ import {
   type Tool
 } from '@modelcontextprotocol/sdk/types.js';
 import { McpHttpClient } from './http/client.js';
+import { hasPlanmereCommand, PLANMERE_HELPER_INSTRUCTION } from './helper-command.js';
 import { createLogger, type Logger } from './log.js';
 import { OperationListCache, type McpOperationDetail } from './operations/list.js';
 import { IdResolverCache } from './resolve/cache.js';
@@ -44,6 +45,7 @@ export interface PlanmereServerOptions {
   readonly client?: McpHttpClient;
   readonly operationCache?: OperationListCache;
   readonly version?: string;
+  readonly hasPlanmereCommand?: boolean;
 }
 
 export interface PlanmereServerRuntime {
@@ -157,9 +159,13 @@ export function createPlanmereServer(options: PlanmereServerOptions): PlanmereSe
   const detailCache = new Map<string, McpOperationDetail>();
   const idCache = new IdResolverCache();
   const pendingTaskGroups = new PendingTaskGroupStore();
+  const helperAvailable = options.hasPlanmereCommand ?? hasPlanmereCommand();
   const server = new Server(
     { name: 'planmere-mcp', version },
-    { capabilities: { tools: { listChanged: true }, prompts: {} } }
+    {
+      capabilities: { tools: { listChanged: true }, prompts: {} },
+      ...(helperAvailable ? { instructions: PLANMERE_HELPER_INSTRUCTION } : {})
+    }
   );
 
   let lastToolsSignature = everydayToolsSignature([]);

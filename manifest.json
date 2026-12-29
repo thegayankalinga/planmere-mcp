@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "planmere",
   "display_name": "Planmere",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Plan, track and update your Planmere work from Claude.",
   "long_description": "**Planmere for Claude** lets Claude read and update your Planmere work: projects, features, tasks, releases and the schedule.\n\n**What you need**\n- A Planmere account with MCP turned on (early access, by code).\n- An MCP key from Planmere › Settings › MCP.\n\n**What Claude can do**\n- Answer questions like \"What's due this week?\" or \"Which features are late?\"\n- Create and update features and tasks, and set their status (read-write keys only).\n- Find and use any other Planmere action that MCP allows.\n\n**Try asking**\n- \"What's due this week in Planmere?\"\n- \"Which features are late, and why?\"\n- \"Add a task 'Write release notes' to the 1.2 release, due Friday.\"\n- \"Give me a weekly status for the Website project.\"\n\n**Your key, your control**\n- A key acts as you, in every workspace you belong to.\n- Read-only keys can only read. Read-write keys can also make changes. Actions that delete are marked so Claude asks you first.\n- Claude Desktop keeps your key in your computer's keychain. Revoke it any time in Settings › MCP.\n- Workspace admins can turn MCP off for their workspace.\n\n**Privacy**\nRequests go from your computer straight to Planmere over HTTPS. See https://planmere.com/privacy.\n\nHelp: support@planmere.com\n",
   "author": {
@@ -209,6 +209,11 @@
       "name": "what_changed_since_yesterday",
       "description": "What changed since yesterday",
       "text": "Tell me what changed in my Planmere workspaces in the last 24 hours. Only read: do not create, change or delete anything. Use what_changed for each project (since: 1), and read items only where you need more detail. Group by workspace and project, say who made each change, and mark changes made through MCP. Skip workspaces with no changes."
+    },
+    {
+      "name": "set_up_planmere_helper",
+      "description": "Set up Planmere Helper",
+      "text": "## With an AI app\n\nAn AI app with a terminal on this computer can read this guide (`planmere guide`), check a run (`planmere check RUN --json`), inspect status (`planmere status --json`), list agents (`planmere agents --json`), and start, stop, or resume runs (`planmere start`, `planmere stop`, `planmere go`) when you ask it to.\n\nWhat an AI app may **not** do:\n\n- It may not connect or disconnect a computer (`planmere connect` asks for Touch ID or your Mac password).\n- It may not open a program, open a folder, turn push on, or turn agent discovery on (`planmere allow` asks for Touch ID or your Mac password).\n- It may not answer questions that belong to a person. A person always answers questions about **money, rights, stored data, security, or scope** (the Mac asks for Touch ID or your Mac password, or you answer in Planmere).\n- It may not edit `policy.json`, `not-secrets.txt`, or `questions.json` to bypass these checks.\n\nWhen `planmere status --json` shows an open question with `\"needsYouAtComputer\": true`, stop and tell the person to answer it themselves."
     }
   ],
   "prompts_generated": false,

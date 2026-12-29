@@ -1,4 +1,6 @@
-// FR-3.7.10
+// FR-3.7.10, RG03
+import { RUNNER_GUIDE_AI_APPS_TEXT } from './runner-guide.js';
+
 export interface PromptCatalogArgument {
   readonly name: string;
   readonly description: string;
@@ -47,6 +49,13 @@ export const PROMPT_CATALOG: readonly PromptCatalogEntry[] = [
     description: 'What changed since yesterday',
     arguments: [],
     text: 'Tell me what changed in my Planmere workspaces in the last 24 hours. Only read: do not create, change or delete anything. Use what_changed for each project (since: 1), and read items only where you need more detail. Group by workspace and project, say who made each change, and mark changes made through MCP. Skip workspaces with no changes.'
+  },
+  {
+    name: 'set_up_planmere_helper',
+    title: 'Set up Planmere Helper',
+    description: 'Set up Planmere Helper',
+    arguments: [],
+    text: RUNNER_GUIDE_AI_APPS_TEXT
   }
 ];
 

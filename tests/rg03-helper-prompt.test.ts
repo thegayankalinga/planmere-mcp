@@ -8,7 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { hasPlanmereCommand, PLANMERE_HELPER_INSTRUCTION } from '../src/helper-command.js';
-import { createPlanmereServer } from '../src/index.js';
+import { createPlanmereServer, TEXT_IS_DATA_INSTRUCTION } from '../src/index.js';
 import { findPromptEntry, PROMPT_CATALOG } from '../src/prompts/catalog.js';
 import { computeMcpKeyChecksum } from '../src/settings.js';
 
@@ -64,7 +64,7 @@ describe('RG03 Planmere Helper instruction and prompt', () => {
   it('RG03_server_instructions_present_when_planmere_command_exists', async () => {
     const client = await connectInMemory(true);
     expect(client.getInstructions()).toBe(
-      'To build with agents on this computer, run `planmere guide`.'
+      `${TEXT_IS_DATA_INSTRUCTION} To build with agents on this computer, run \`planmere guide\`.`
     );
     expect(PLANMERE_HELPER_INSTRUCTION).toBe(
       'To build with agents on this computer, run `planmere guide`.'
@@ -73,7 +73,8 @@ describe('RG03 Planmere Helper instruction and prompt', () => {
 
   it('RG03_server_instructions_absent_when_planmere_command_missing', async () => {
     const client = await connectInMemory(false);
-    expect(client.getInstructions()).toBeUndefined();
+    expect(client.getInstructions()).toBe(TEXT_IS_DATA_INSTRUCTION);
+    expect(client.getInstructions()).not.toContain(PLANMERE_HELPER_INSTRUCTION);
   });
 
   it('RG03_hasPlanmereCommand_finds_executable_in_PATH_or_fallback_and_ignores_non_executable', () => {
